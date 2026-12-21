@@ -1,0 +1,26 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rt": {
+      "$code": {
+        "$host": {
+          "in": {
+            ".read": "auth != null && auth.uid === $host",
+            "$guest": {
+              ".write": "auth != null && auth.uid === $guest",
+              ".validate": "newData.hasChildren(['k', 'v', 'of']) && newData.child('k').isString() && newData.child('k').val().length <= 40 && newData.child('v').isNumber() && newData.child('of').isString() && newData.child('of').val().length <= 20000 && (!newData.child('p').exists() || (newData.child('p').isString() && newData.child('p').val().length <= 64))"
+            }
+          },
+          "out": {
+            ".write": "auth != null && auth.uid === $host",
+            "$guest": {
+              ".read": "auth != null && auth.uid === $guest",
+              ".validate": "newData.child('k').isString() && newData.child('k').val().length <= 40 && (!newData.child('an').exists() || (newData.child('an').isString() && newData.child('an').val().length <= 20000)) && (!newData.child('no').exists() || (newData.child('no').isString() && newData.child('no').val().length <= 200))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -12,7 +12,9 @@ const readline = require('readline');
 
 const DIR = __dirname;
 const cfgFile = path.resolve(process.argv[2] || path.join(DIR, 'servidor.json'));
-const log = (...a) => console.log(new Date().toISOString().replace('T', ' ').slice(0, 19), ...a);
+// sin caracteres de control: los nombres de los jugadores no pueden alterar la terminal ni el registro
+const clean = v => String(v).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '');
+const log = (...a) => console.log(new Date().toISOString().replace('T', ' ').slice(0, 19), ...a.map(clean));
 const fail = m => { console.error('ERROR: ' + m); process.exit(2); };
 
 /* ---------- configuración ---------- */
@@ -68,7 +70,11 @@ if (!conf.tracks.length) fail('No quedó ninguna pista válida en "pistas".');
 /* ---------- replays ---------- */
 fs.mkdirSync(replayDir, { recursive: true });
 function saveReplay(b64, metaJson) {
+  if (typeof b64 !== 'string' || b64.length > 40e6 || !/^[A-Za-z0-9+/=]*$/.test(b64)) throw new Error('replay con datos no válidos');
+  if (typeof metaJson !== 'string' || metaJson.length > 1e6) throw new Error('ficha con datos no válidos');
   const meta = JSON.parse(metaJson);
+  if (!meta || typeof meta.fecha !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(meta.fecha) || typeof meta.pista !== 'string') throw new Error('ficha con datos no válidos');
+  meta.pista = meta.pista.slice(0, 32);
   const stamp = meta.fecha.replace(/[:T]/g, '-').slice(0, 19), name = (stamp + '_' + meta.pista).replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_');
   fs.writeFileSync(path.join(replayDir, name + '.gpr'), Buffer.from(b64, 'base64'));
   fs.writeFileSync(path.join(replayDir, name + '.json'), JSON.stringify(meta, null, 2));
@@ -95,6 +101,9 @@ function saveReplay(b64, metaJson) {
     try { await Promise.race([page.evaluate(() => window.GPSRV && window.GPSRV.close()), new Promise(r => setTimeout(r, 2000))]); await new Promise(r => setTimeout(r, 1500)); } catch (e) { }
     await browser.close().catch(() => { }); process.exit(code);
   };
+  // el Chrome del servidor solo abre el juego: cualquier otra página se bloquea
+  const origin = new URL(conf.url).origin;
+  page.on('framenavigated', f => { if (f === page.mainFrame() && !f.url().startsWith(origin) && f.url() !== 'about:blank') { log('El juego intentó ir a otra página (' + f.url() + '); se cierra.'); quit(1); } });
   page.on('console', m => { const t = m.text(); if (t.startsWith('[servidor]')) log(t.slice(11)); else if (m.type() === 'error' && !/AudioContext|favicon/.test(t)) log('(juego) ' + t); });
   page.on('pageerror', e => log('(juego) error: ' + e.message));
   page.on('close', () => { if (!closing) { log('La página del juego se cerró.'); process.exit(1); } });

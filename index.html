@@ -221,7 +221,7 @@ body.touch #ping{bottom:auto;top:10px}
     <div class="card">
       <p class="eyebrow">Multijugador</p>
       <h2>Salas abiertas</h2>
-      <p class="tip">Cualquiera puede crear una sala. Si el anfitrión sale, la sala se cierra.</p>
+      <p class="tip">Cualquiera puede crear una sala. Al jugar en línea te conectas directamente con el PC del anfitrión, que puede ver tu dirección IP; en las salas de servidor, solo la ve el servidor.</p>
       <div id="roomList" class="rlist"></div>
       <div class="joinrow"><input id="codeIn" class="tin" maxlength="5" placeholder="Código" autocomplete="off"><button class="btn" id="joinBtn">Unirse</button></div>
       <div class="btns"><button class="btn main" id="mpCreate">Crear sala</button><button class="btn" id="mpBack">‹ Inicio</button></div>
@@ -451,6 +451,8 @@ function trackNorm(o) {
   if (o.v !== 1) throw new Error('Esa pista es de una versión más nueva del juego.');
   const cp = Array.isArray(o.cp) ? o.cp.flat() : [], st = Array.isArray(o.st) ? o.st.slice(0, 2) : [], r = v => Math.round(v * 10) / 10;
   if (cp.length % 2 || cp.length < 8 || cp.length > 240 || st.length !== 2 || ![...cp, ...st].every(v => typeof v === 'number' && v >= 0 && v <= 3200)) throw new Error('La pista tiene datos dañados.');
+  let len = 0; for (let i = 0; i < cp.length; i += 2) { const j = (i + 2) % cp.length; len += Math.hypot(cp[j] - cp[i], cp[j + 1] - cp[i + 1]); }
+  if (len * SC > 40000) throw new Error('La pista es demasiado larga.');
   return { type: 'gpperla-track', v: 1, n: String(o.n || 'Pista').trim().slice(0, 32) || 'Pista', by: String(o.by || '').trim().slice(0, 16), theme: MAPS[o.theme] ? +o.theme : 0, cp: cp.map(r), st: st.map(r) };
 }
 function trackId(src) { let h = 2166136261; for (const ch of src.cp + '|' + src.st) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return 'u' + (h >>> 0).toString(36); }
@@ -1213,6 +1215,7 @@ function finishRace() {
   while (guard++ < lim) { let all = true; for (const c of R.cars) if (!c.finished) { all = false; break; } if (all) break; simStep(DT); }
   showResults();
 }
+const escH = t => String(t).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
 function showResults() {
   const o = R.order, p = R.player, tbl = $('#rTable');
   let html = '';
@@ -1231,7 +1234,7 @@ function showResults() {
     let bestAll = Infinity; for (const c of o) if (c.bestLap != null && c.bestLap < bestAll) bestAll = c.bestLap;
     o.forEach((c, i) => {
       const t = c.finished ? (i === 0 ? fmt(c.finT) : '+' + (c.finT - lead.finT).toFixed(3)) : MP.inRace ? 'En pista' : 'DNF';
-      html += '<div class="row' + (c === p ? ' me' : '') + '"><span>' + (i + 1) + '</span><span class="chipc" style="background:' + TEAMS[c.team].c + '"></span><span class="nm">' + c.code + '<small>' + c.name + '</small></span><span class="tm">' + t + '</span><span class="bl' + (c.bestLap != null && c.bestLap === bestAll ? ' pb' : '') + '">' + fmt(c.bestLap) + '</span></div>';
+      html += '<div class="row' + (c === p ? ' me' : '') + '"><span>' + (i + 1) + '</span><span class="chipc" style="background:' + TEAMS[c.team].c + '"></span><span class="nm">' + escH(c.code) + '<small>' + escH(c.name) + '</small></span><span class="tm">' + t + '</span><span class="bl' + (c.bestLap != null && c.bestLap === bestAll ? ' pb' : '') + '">' + fmt(c.bestLap) + '</span></div>';
     });
     $('#rAgain').textContent = MP.inRace ? (MP.isHost && R.cars.some(c => c.remote && !c.finished) ? 'Terminar para todos' : 'Volver a la sala') : 'Otra carrera';
   }
@@ -1512,12 +1515,12 @@ const MP = { uid: null, inited: false, code: null, doc: null, isHost: false, pee
   unsubDoc: null, unsubLive: null, unsubList: null, leaveFn: null, hbIv: null, kickSeen: 0, startedFor: null, inRace: false, map: null, pT: 0 };
 const MPCHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 let crMap = 0, crLaps = 3, crMax = 8;
-const HB_MAX = 90000; // en segundo plano los temporizadores pueden ir a 1 por minuto
+const HB_MAX = 90000, HB_DEL = 150000; // se oculta a los 90 s sin señal; las reglas dejan borrarla a los 120 s // en segundo plano los temporizadores pueden ir a 1 por minuto
 function mpNow() { return Date.now() + (window.GPFB && window.GPFB.off || 0); } // hora del servidor: no depende del reloj de cada PC
 function mpLabel() { return DEDI ? DEDI.name : nameGet() || 'Jugador'; }
 async function mpInit() {
   if (MP.inited) return true;
-  try { if (!window.GPFB) return false; MP.uid = await window.GPFB.ready(); MP.inited = !!MP.uid; }
+  try { for (let i = 0; i < 100 && !window.GPFB; i++) await new Promise(r => setTimeout(r, 100)); if (!window.GPFB) return false; MP.uid = await window.GPFB.ready(); MP.inited = !!MP.uid; }
   catch (e) { MP.inited = false; }
   return MP.inited;
 }
@@ -1539,7 +1542,7 @@ function renderRooms(docs) {
   const list = $('#roomList'); list.innerHTML = ''; const now = mpNow(); let n = 0;
   docs.forEach(d => {
     const id = d.id, data = d.data(); if (!data || !id) return;
-    if (data.hb && now - data.hb > HB_MAX) { window.GPFB.roomDelete(id).catch(() => { }); return; }
+    if (data.hb && now - data.hb > HB_MAX) { if (now - data.hb > HB_DEL) window.GPFB.roomDelete(id).catch(() => { }); return; }
     n++;
     const row = document.createElement('div'); row.className = 'rrow';
     const info = document.createElement('span');
@@ -1558,7 +1561,7 @@ function drawCreateChips() {
 }
 async function createRoom() {
   if (!(await mpInit())) { mpShow('#mpS'); $('#mpMsg').textContent = 'No se pudo conectar con el servidor.'; return; }
-  const name = ($('#crName').value.trim().slice(0, 24)) || ('Sala de ' + mpLabel());
+  const name = (($('#crName').value.trim()) || ('Sala de ' + mpLabel())).slice(0, 24);
   let code = ''; for (let i = 0; i < 5; i++) code += MPCHARS[Math.floor(Math.random() * MPCHARS.length)];
   const data = { name, code, hostId: MP.uid, hostName: mpLabel(), map: crMap, track: typeof crMap === 'string' ? mapOf(crMap).src : null, laps: crLaps, max: crMax, count: 1, status: 'lobby',
     hb: mpNow(), banned: {}, kick: { uid: '', n: 0, ban: false }, raceId: 0, startAt: 0, bots: 0 };
@@ -1692,7 +1695,7 @@ function onRoomDoc(exists, d) {
     leaveRoom(); showMP(); $('#mpMsg').textContent = msg; return;
   }
   if (d.map !== undefined && d.map !== MP.map) { MP.map = d.map; if (!MP.inRace) { cfg.map = mpMap(d); loadMap(cfg.map); if (R && R.demo) newRace(true); } }
-  if (d.laps && !MP.inRace) cfg.laps = d.laps;
+  if (d.laps && !MP.inRace) cfg.laps = clamp(d.laps | 0, 1, 50) || 3;
   if (d.status === 'lobby' && isGuest() && MP.rid === d.raceId && R && R.player && !R.player.finished) { mpReturnLobby(); $('#lbMsg').textContent = MP.doc && MP.doc.dedicated ? 'Se acabó el tiempo de la carrera.' : 'El anfitrión terminó la carrera.'; return; }
   if (d.status === 'racing' && d.raceId && MP.startedFor !== d.raceId) {
     MP.startedFor = d.raceId;
@@ -1706,7 +1709,7 @@ function mpBeginRace() {
   if (!MP.code || !MP.doc) return;
   MP.inRace = true; MP.rid = MP.doc.raceId; MP.fl = 0;
   if (window.GPFB) window.GPFB.live(MP.code, MP.uid, { race: 1, r: MP.rid, name: mpLabel(), team: cfg.team | 0 }).catch(() => { });
-  cfg.mode = 'race'; cfg.laps = MP.doc.laps || 3; cfg.map = mpMap(MP.doc);
+  cfg.mode = 'race'; cfg.laps = clamp(MP.doc.laps | 0, 1, 50) || 3; cfg.map = mpMap(MP.doc);
   if (MAP !== mapOf(cfg.map)) loadMap(cfg.map);
   startRace();
 }
@@ -1744,12 +1747,12 @@ function mpPack(c) {
 }
 // parrilla que publica el anfitrión: todos ven a cada jugador en el mismo cajón
 function mpGrid() {
-  const g = (MP.doc.grid || MP.peers.filter(p => !p.srv).map(p => p.uid).sort()).slice(0, 8);
+  const g = (Array.isArray(MP.doc.grid) ? MP.doc.grid.filter(u => typeof u === 'string') : MP.peers.filter(p => !p.srv).map(p => p.uid).sort()).slice(0, 8);
   if (!g.includes(MP.uid) && !DEDI) g.push(MP.uid);
   return g;
 }
 function netCar(uid) {
-  const p = MP.peers.find(q => q.uid === uid) || {}, nick = String(p.name || 'Jugador').replace(/[<>&"']/g, '').slice(0, 16);
+  const p = MP.peers.find(q => q.uid === uid) || {}, nick = String(p.name || 'Jugador').replace(/[<>&"'\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 16) || 'Jugador';
   const c = makeCar((p.team | 0) & 7, nick.slice(0, 9), false);
   c.auto = false; c.uid = uid; c.nick = nick; c.rt = performance.now(); c.ghost = false;
   if (MP.isHost) { c.remote = true; c.tick = 0; c.q = new Map(); c.qMax = 0; c.buf = true; c.cmd = { steer: 0, thr: 0, brk: 0, fl: 8 }; }
@@ -1840,7 +1843,8 @@ function stepNet(c, dt) {
   locate(c); c.surf = surfOf(c.lat);
 }
 function mpSnap(m) {
-  if (!R || R.demo || !isGuest() || !m || m.r !== MP.rid || !Array.isArray(m.c) || m.n <= (R.snapN || 0)) return;
+  if (!R || R.demo || !isGuest() || !m || m.r !== MP.rid || !Array.isArray(m.c) || m.c.length > 16 || !(m.n > (R.snapN || 0))) return;
+  if (!m.c.every(r => Array.isArray(r) && r.length >= 13 && r.length <= 30 && r.every(Number.isFinite))) return; // datos raros: se ignoran
   R.snapN = m.n; let changed = false; const rows = new Map(m.c.map(r => [r[0], r]));
   for (const c of R.cars.slice()) {
     if (rows.has(c.slot)) continue;
@@ -2125,6 +2129,7 @@ async function repDecode(blob) {
   if (h.v !== 1) throw repErr('Este replay es de una versión más nueva del juego.');
   if (!Array.isArray(h.cars) || !h.cars.length || h.cars.length > 8 || h.hz !== RHZ) throw bad;
   const num = v => Number.isFinite(v) && v > 0 ? v : 0, nc = h.cars.length, n = Math.floor((buf.byteLength - 8 - hl) / (nc * 8)); if (n < 2) throw bad;
+  if (n > RHZ * 3600 + 10) throw repErr('El replay es demasiado largo.');
   h.n = n; h.id = num(h.id); h.date = Math.min(num(h.date), 8e15); h.laps = clamp(num(h.laps) | 0, 1, 999); h.me = clamp(h.me | 0, 0, nc - 1); h.mode = h.mode === 'tt' ? 'tt' : 'race'; h.track = trackNorm(h.track);
   h.cars = h.cars.map(c => ({ code: String(c.code || '?').slice(0, 9), nick: String(c.nick || '').slice(0, 16), team: (c.team | 0) & 7, slot: (c.slot | 0) & 7, fin: num(c.fin), best: num(c.best) }));
   const f = new Uint16Array(n * nc * 4); for (let i = 0; i < f.length; i++) f[i] = dv.getUint16(8 + hl + i * 2, true);
@@ -2335,7 +2340,6 @@ function boot() {
   if (DEDI) srvBoot().catch(e => { srvLog('ERROR: ' + e.message); window.GPSRV.error = e.message; }); else if (nameGet()) showHome(); else showName();
   started = true; last = performance.now(); el.boot.hidden = true;
 }
-window.__gp = { get R() { return R; }, simStep, newRace, cfg, get L() { return L; }, get N() { return N; }, DT, get cx() { return cx; }, get cy() { return cy; }, get cornerCount() { return cornerCount; }, get drsFlag() { return drsFlag; }, get vprof() { return vprof; }, setPause, inp, K };
 requestAnimationFrame(frame);
 const go = () => { try { boot(); } catch (e) { el.boot.textContent = 'Error al iniciar: ' + e.message; console.error(e); } };
 if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('italic 800 20px "Barlow Condensed"'), document.fonts.load('600 14px "Barlow"')]), new Promise(r => setTimeout(r, 1500))]).then(go, go); else go();
@@ -2374,7 +2378,7 @@ const uidP = signInAnonymously(auth).then(c => c.user.uid);
 // Si alguna red bloquea la conexión directa, agrega aquí tu servidor TURN:
 // { urls: "turn:mi-vps.com:3478", username: "usuario", credential: "clave" }
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
-const NETV = 4;         // cambia cuando dos versiones del juego dejan de entenderse
+const NETV = 5;         // cambia cuando dos versiones del juego dejan de entenderse
 const SILENCE = 10000;
 // la sala puede traer sus propios servidores TURN (los configura quien monta un servidor dedicado)
 const iceOf = d => ICE.concat((Array.isArray(d && d.ice) ? d.ice : []).slice(0, 4).filter(x => x && [].concat(x.urls).every(u => typeof u === "string" && /^(stun|turns?):/.test(u))).map(x => ({ urls: x.urls, username: String(x.username || ""), credential: String(x.credential || "") })));  // sin noticias tanto tiempo = desconectado
@@ -2382,6 +2386,7 @@ const iceOf = d => ICE.concat((Array.isArray(d && d.ice) ? d.ice : []).slice(0, 
 let hosted = null;      // { code, doc } de la sala que aloja este PC
 let S = null;           // sesión actual: { code, uid, host, doc, mine, peers, conns, link, onDoc, onLive, left }
 const sigRef = (...p) => ref(rtdb, ["rt", ...p].join("/"));
+const MAXMSG = { host: 65536, guest: 524288 }; // tamaño máximo de un mensaje recibido
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const emitDoc = s => s.onDoc && s.onDoc(!!s.doc, s.doc ? structuredClone(s.doc) : null);
 const emitLive = s => s.onLive && s.onLive(Object.values(s.peers));
@@ -2393,15 +2398,29 @@ function send(c, msg, fast) {
   try { ch.send(JSON.stringify(msg)); } catch (e) { }
 }
 function broadcast(s, msg, fast, except) { for (const c of s.conns.values()) if (c !== except && c.ready) send(c, msg, fast); }
-function useChannel(c, ch, onMsg, onClose) {
+function useChannel(c, ch, onMsg, onClose, max) {
   c[ch.label] = ch;
-  ch.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (m && typeof m === "object") onMsg(m); };
+  ch.onmessage = e => {
+    if (typeof e.data !== "string" || e.data.length > max) return;
+    const now = performance.now(); c.tok = Math.min(240, (c.tok ?? 240) + (now - (c.tokT || now)) * 0.12); c.tokT = now; // hasta ~120 mensajes por segundo
+    if (c.tok < 1) return; c.tok--;
+    let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (m && typeof m === "object" && !Array.isArray(m)) onMsg(m);
+  };
   if (ch.label === "r") ch.onclose = onClose;
 }
 // espera a tener todas las rutas de red, así basta con un mensaje de ida y uno de vuelta
 function gathered(pc) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return Promise.race([wait(2500), new Promise(r => pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") r(); }))]);
+}
+const okDoc = d => !!d && typeof d === "object" && typeof d.hostId === "string" && typeof d.name === "string" && (d.grid == null || Array.isArray(d.grid));
+function cleanInfo(d) {
+  const o = {};
+  if (typeof d.name === "string") o.name = d.name.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, 16) || "Jugador";
+  if (Number.isInteger(d.team)) o.team = d.team & 7;
+  if (d.race === 0 || d.race === 1) o.race = d.race;
+  for (const k of ["r", "n"]) if (Number.isFinite(d[k])) o[k] = d[k];
+  return o;
 }
 function applyLive(s, uid, d) {
   const old = s.peers[uid];
@@ -2426,8 +2445,8 @@ function refusal(s, uid, sig) {
   return "";
 }
 async function accept(s, uid, sig) {
-  const ans = sigRef(s.code, s.uid, "a", uid), no = sig.v !== NETV ? "Tu versión del juego no es la misma que la del anfitrión. Recarguen la página los dos." : refusal(s, uid, sig);
-  if (no) { await set(ans, { k: sig.k, no }); return; }
+  const ans = sigRef(s.code, s.uid, "out", uid), no = sig.v !== NETV ? "Tu versión del juego no es la misma que la del anfitrión. Recarguen la página los dos." : refusal(s, uid, sig);
+  if (no) { if (no.startsWith("Contraseña")) s.bad[uid] = (s.bad[uid] || 0) + 1; await set(ans, { k: sig.k, no }); return; }
   if (s.conns.has(uid)) drop(s, s.conns.get(uid));
   const pc = new RTCPeerConnection({ iceServers: iceOf(s.doc) }), c = { uid, pc, r: null, u: null, ready: false, seen: performance.now() + 10000 };
   s.conns.set(uid, c);
@@ -2437,15 +2456,15 @@ async function accept(s, uid, sig) {
     if (m.t === "i") { if (GPFB.onInput) GPFB.onInput(uid, m.d); }
     else if (m.t === "p") send(c, { t: "q", x: m.x });
     else if (m.t === "l" && m.d && typeof m.d === "object") {
-      const isNew = !s.peers[uid]; if (!applyLive(s, uid, m.d)) return;
-      broadcast(s, { t: "l", u: uid, d: m.d }, !isNew && !!m.d.n && m.d.race === 1, c);
+      const isNew = !s.peers[uid], d = cleanInfo(m.d); if (!applyLive(s, uid, d)) return;
+      broadcast(s, { t: "l", u: uid, d }, !isNew && !!m.d.n && m.d.race === 1, c);
       if (isNew) recount(s);
       emitLive(s);
     }
   };
   pc.ondatachannel = e => {
     const ch = e.channel; if (ch.label !== "r" && ch.label !== "u") return;
-    useChannel(c, ch, onMsg, () => drop(s, c));
+    useChannel(c, ch, onMsg, () => drop(s, c), MAXMSG.host);
     if (ch.label === "r") { const hi = () => { c.ready = true; send(c, { t: "hi", doc: s.doc, peers: s.peers }); }; if (ch.readyState === "open") hi(); else ch.onopen = hi; }
   };
   try {
@@ -2456,11 +2475,14 @@ async function accept(s, uid, sig) {
   } catch (e) { drop(s, c); }
 }
 async function hostJoin(s) {
-  await onDisconnect(sigRef(s.code, s.uid)).remove();
+  await onDisconnect(sigRef(s.code, s.uid, "out")).remove();
   const seen = {};
-  s.stops.push(onValue(sigRef(s.code), snap => {
+  s.stops.push(onValue(sigRef(s.code, s.uid, "in"), snap => {
     const v = snap.val() || {};
-    for (const uid in v) { const sig = v[uid]; if (uid === s.uid || !sig || !sig.of || seen[uid] === sig.k) continue; seen[uid] = sig.k; accept(s, uid, sig).catch(() => { }); }
+    for (const uid in v) {
+      const sig = v[uid]; if (uid === s.uid || !sig || typeof sig.of !== "string" || seen[uid] === sig.k || (s.bad[uid] || 0) >= 5) continue;
+      seen[uid] = sig.k; accept(s, uid, sig).catch(() => { });
+    }
   }));
   const iv = setInterval(() => { const now = performance.now(); for (const c of [...s.conns.values()]) if (now - c.seen > SILENCE) drop(s, c); }, 1000);
   s.stops.push(() => clearInterval(iv));
@@ -2469,7 +2491,7 @@ async function hostJoin(s) {
 /* ---------- invitado ---------- */
 async function connect(s) {
   const pc = new RTCPeerConnection({ iceServers: iceOf(s.doc) }), c = { pc, r: null, u: null, seen: performance.now() };
-  const k = Math.random().toString(36).slice(2), mineRef = sigRef(s.code, s.uid);
+  const k = Math.random().toString(36).slice(2), mineRef = sigRef(s.code, s.doc.hostId, "in", s.uid);
   let off = null, timer = 0, ok = false;
   try {
     await new Promise((res, rej) => {
@@ -2478,26 +2500,27 @@ async function connect(s) {
       const onMsg = m => {
         c.seen = performance.now();
         if (m.t === "hi") {
-          s.doc = m.doc; s.peers = m.peers || {}; delete s.peers[s.uid]; s.link = c; ok = true;
+          if (!okDoc(m.doc) || !m.peers || typeof m.peers !== "object" || Object.keys(m.peers).length > 16) return;
+          s.doc = m.doc; s.peers = m.peers; delete s.peers[s.uid]; s.link = c; ok = true;
           s.peers[s.uid] = s.mine; send(c, { t: "l", d: s.mine }); res();
         }
         if (s.link !== c) return;
         if (m.t === "s") { if (GPFB.onSnap) GPFB.onSnap(m.d); }
         else if (m.t === "q") GPFB.ping = GPFB.ping ? GPFB.ping * 0.7 + (performance.now() - m.x) * 0.3 : performance.now() - m.x;
-        else if (m.t === "l" && m.u !== s.uid) { if (applyLive(s, m.u, m.d)) emitLive(s); }
+        else if (m.t === "l" && typeof m.u === "string" && m.u !== s.uid && m.d && typeof m.d === "object") { if (applyLive(s, m.u, m.d)) emitLive(s); }
         else if (m.t === "x") { delete s.peers[m.u]; emitLive(s); }
-        else if (m.t === "doc") { s.doc = m.doc; emitDoc(s); }
+        else if (m.t === "doc" && okDoc(m.doc)) { s.doc = m.doc; emitDoc(s); }
         else if (m.t === "bye") { s.left = true; s.doc = null; emitDoc(s); }
       };
       const lost = () => { if (!ok) rej(new Error("Se cortó la conexión con el anfitrión.")); else unlink(s, c); };
       c.lost = lost;
-      useChannel(c, pc.createDataChannel("r"), onMsg, lost);
-      useChannel(c, pc.createDataChannel("u", { ordered: false, maxRetransmits: 0 }), onMsg, lost);
+      useChannel(c, pc.createDataChannel("r"), onMsg, lost, MAXMSG.guest);
+      useChannel(c, pc.createDataChannel("u", { ordered: false, maxRetransmits: 0 }), onMsg, lost, MAXMSG.guest);
       (async () => {
         await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
-        off = onValue(sigRef(s.code, s.doc.hostId, "a", s.uid), async snap => {
-          const a = snap.val(); if (!a || a.k !== k || pc.signalingState !== "have-local-offer") return;
-          if (a.no) { const e = new Error(a.no); e.final = true; rej(e); return; }
+        off = onValue(sigRef(s.code, s.doc.hostId, "out", s.uid), async snap => {
+          const a = snap.val(); if (!a || a.k !== k || pc.signalingState !== "have-local-offer" || (a.an != null && typeof a.an !== "string")) return;
+          if (a.no) { const e = new Error(String(a.no).slice(0, 200)); e.final = true; rej(e); return; }
           try { await pc.setRemoteDescription({ type: "answer", sdp: a.an }); } catch (e) { rej(e); }
         });
         await onDisconnect(mineRef).remove(); await set(mineRef, { k, v: NETV, p: s.pass || "", of: pc.localDescription.sdp });
@@ -2529,7 +2552,11 @@ const GPFB = window.GPFB = {
     if (hosted && hosted.code === code) return structuredClone(hosted.doc);
     const s = await getDoc(doc(fs, "rooms", code)); return s.exists() ? s.data() : null;
   },
-  roomSet: async (code, data, pass) => { await setDoc(doc(fs, "rooms", code), data); hosted = { code, doc: data, pass: pass || "" }; },
+  roomSet: async (code, data, pass) => {
+    const r = doc(fs, "rooms", code);
+    try { await setDoc(r, data); } catch (e) { await deleteDoc(r).catch(() => { }); await setDoc(r, data).catch(() => { throw new Error("El código " + code.toUpperCase() + " lo usa otra sala."); }); }
+    hosted = { code, doc: data, pass: pass || "" };
+  },
   roomUpdate: async (code, patch) => {
     if (!hosted || hosted.code !== code) return;
     Object.assign(hosted.doc, structuredClone(patch)); saveRoom();
@@ -2544,7 +2571,7 @@ const GPFB = window.GPFB = {
   roomWatch: (code, cb) => { const s = S; s.onDoc = cb; emitDoc(s); return () => { s.onDoc = null; }; },
   join: async (code, uid, info, room, pass) => {
     const host = !!hosted && hosted.code === code, mine = Object.assign({ uid }, info);
-    const s = { code, uid, host, doc: host ? hosted.doc : room, mine, peers: { [uid]: mine }, conns: new Map(), link: null, stops: [], onDoc: null, onLive: null, left: false, pass: pass || "" };
+    const s = { code, uid, host, doc: host ? hosted.doc : room, mine, peers: { [uid]: mine }, conns: new Map(), link: null, stops: [], onDoc: null, onLive: null, left: false, pass: pass || "", bad: {} };
     GPFB.ping = 0; S = s;
     try { if (host) await hostJoin(s); else await connect(s); } catch (e) { s.left = true; if (S === s) S = null; throw e; }
     if (!host) {
@@ -2560,7 +2587,7 @@ const GPFB = window.GPFB = {
       if (S === s) { S = null; GPFB.ping = 0; }
       const pcs = [...s.conns.values(), s.link].filter(Boolean).map(c => c.pc);
       setTimeout(() => pcs.forEach(p => p.close()), host ? 400 : 0); // deja salir el aviso de cierre
-      if (host) remove(sigRef(code, uid)).catch(() => { });
+      if (host) remove(sigRef(code, uid, "out")).catch(() => { });
     };
   },
   onInput: null, onSnap: null,

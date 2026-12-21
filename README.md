@@ -13,6 +13,9 @@ Juego de carreras de Fórmula 1 en vista cenital, para jugar en el navegador: **
 |---|---|
 | `index.html` | El juego completo, en un solo archivo. Es lo que publica Vercel. |
 | [`servidor/`](servidor/README.md) | Servidor dedicado para tener una sala siempre abierta en un VPS. |
+| [`firebase/`](firebase/) | Reglas de seguridad de Firebase. Cómo ponerlas: [SEGURIDAD.md](SEGURIDAD.md). |
 | [`servidor/docs/formatos.md`](servidor/docs/formatos.md) | Formato de pistas, replays y fichas de resultados, para quien haga herramientas o bots. |
 
 ¿Quieres que una IA monte un servidor en tu VPS por SSH? Pásale el enlace de este repositorio y dile que siga [`AGENTS.md`](AGENTS.md).
+
+Seguridad y privacidad: [SEGURIDAD.md](SEGURIDAD.md).

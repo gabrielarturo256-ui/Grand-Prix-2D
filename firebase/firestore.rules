@@ -1,0 +1,29 @@
+rules_version = '2';
+// Reglas de Firestore para Gran Premio Perla.
+// Solo existe la colección "rooms": la lista de salas abiertas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{code} {
+      function signedIn() { return request.auth != null; }
+      function isHost() { return signedIn() && resource.data.hostId == request.auth.uid; }
+      function valid() {
+        let d = request.resource.data;
+        return code.matches('^[a-z2-9]{5}$')
+          && d.hostId == request.auth.uid
+          && d.name is string && d.name.size() <= 24
+          && d.max is int && d.max >= 2 && d.max <= 8
+          && d.laps is int && d.laps >= 1 && d.laps <= 50
+          && d.hb is number
+          && (!('pass' in d));
+      }
+      allow read: if signedIn();
+      allow create: if signedIn() && valid();
+      allow update: if isHost() && valid();
+      // la borra su anfitrión, o cualquiera si lleva más de 2 minutos sin señal
+      allow delete: if isHost() || (signedIn() && resource.data.hb < request.time.toMillis() - 120000);
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
