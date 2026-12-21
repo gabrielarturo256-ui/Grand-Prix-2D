@@ -1,11 +1,11 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Gran Premio Perla</title>
-<meta name="claude:search" content="Juego de carreras de Fórmula 1 en vista cenital para jugar en el navegador. Se conduce con teclado, mando o botones táctiles, con DRS, energía extra, semáforo de salida, siete rivales con IA y tiempos por vuelta, cuatro circuitos, cámara que gira con el coche y ajustes de audio y zoom. Recuerda a los arcades clásicos de carreras vistos desde arriba, con una torre de tiempos como la de la televisión.">
+<meta name="claude:search" content="Juego de carreras de Fórmula 1 en vista cenital para jugar en el navegador. Se conduce con teclado o mando, con DRS, energía extra, semáforo de salida, siete rivales con IA y tiempos por vuelta, cuatro circuitos, cámara que gira con el coche y ajustes de audio y zoom. Recuerda a los arcades clásicos de carreras vistos desde arriba, con una torre de tiempos como la de la televisión.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap">
 <style>
-/* Layout: pantalla completa. Canvas de juego al fondo, menús y controles táctiles encima. */
+/* Layout: pantalla completa. Canvas de juego al fondo y menús encima. */
 :root{
   --tarmac:#0f1115; --asphalt:#1a1d23; --line:#2c313a;
   --paper:#eceff3; --mute:#98a2ae;
@@ -53,7 +53,6 @@ h1 span{color:var(--signal)}
 .keys dt{white-space:nowrap}
 .keys dd{margin:0}
 kbd{font:600 11px var(--body);padding:2px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;color:var(--paper);background:rgba(255,255,255,.04)}
-body.touch .keys{display:none}
 
 .center{align-items:center;justify-content:center;background:rgba(8,9,12,.74)}
 .card{width:min(580px,100%);max-height:100%;overflow:auto;margin-block:auto;background:var(--asphalt);border:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:14px;touch-action:pan-y}
@@ -74,38 +73,12 @@ body.touch .keys{display:none}
 .row .bl.pb{color:var(--violet)}
 .row.head{font:600 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding-block:4px}
 
-#touch{position:absolute;inset:0;pointer-events:none;display:none}
-body.touch #touch{display:block}
-.tb{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;
-  background:rgba(14,16,20,.55);border:2px solid rgba(236,239,243,.35);color:var(--paper);border-radius:50%;opacity:.7;transition:opacity .15s,transform .08s;
-  font:italic 800 17px var(--display);letter-spacing:.04em;text-transform:uppercase;-webkit-tap-highlight-color:transparent}
-.tb.on{background:rgba(236,239,243,.35);border-color:var(--paper);opacity:1;transform:scale(.94)}
-.tb.big{width:84px;height:84px}
-.tb.sm{width:56px;height:56px;font-size:14px}
-.tb i{display:block;width:0;height:0;border:14px solid transparent}
-.tb i.l{border-right:22px solid var(--paper);border-left:0}
-.tb i.r{border-left:22px solid var(--paper);border-right:0}
-#bL{left:max(16px,env(safe-area-inset-left,0px));bottom:18px}
-#bR{left:calc(max(16px,env(safe-area-inset-left,0px)) + 96px);bottom:18px}
-#bT{right:max(16px,env(safe-area-inset-right,0px));bottom:18px;background:rgba(31,216,143,.22);border-color:rgba(31,216,143,.7)}
-#bB{right:calc(max(16px,env(safe-area-inset-right,0px)) + 96px);bottom:18px;background:rgba(255,59,47,.2);border-color:rgba(255,59,47,.65)}
-#bD{right:max(16px,env(safe-area-inset-right,0px));bottom:114px}
-#bE{right:calc(max(16px,env(safe-area-inset-right,0px)) + 66px);bottom:114px}
-#bP{left:max(16px,env(safe-area-inset-left,0px));top:calc(50% - 22px);width:44px;height:44px;font-size:13px}
 #boot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--tarmac);
   font:italic 700 26px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .tuto{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:10px}
 .tuto summary{cursor:pointer;color:var(--paper);font:600 12px var(--body);letter-spacing:.12em;text-transform:uppercase}
 .tuto ol{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .tuto b{color:var(--paper);font-weight:600}
-@media (max-width:460px) and (orientation:portrait){
-  .tb.big{width:68px;height:68px;font-size:15px}
-  #bR{left:calc(max(16px,env(safe-area-inset-left,0px)) + 78px)}
-  #bB{right:calc(max(16px,env(safe-area-inset-right,0px)) + 78px)}
-  #bD{left:max(16px,env(safe-area-inset-left,0px));right:auto;bottom:100px}
-  #bE{left:calc(max(16px,env(safe-area-inset-left,0px)) + 66px);right:auto;bottom:100px}
-  #bP{top:auto;bottom:100px;left:auto;right:max(16px,env(safe-area-inset-right,0px))}
-}
 @media (max-width:640px){
   .menu{background:rgba(12,14,18,.9)}
   .teams{grid-template-columns:repeat(4,1fr)}
@@ -132,7 +105,6 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
 .srowX{display:flex;gap:10px;align-items:center}
 #hostBox{display:flex;flex-direction:column;gap:16px}
 #ping{position:absolute;left:max(10px,env(safe-area-inset-left,0px));bottom:10px;z-index:5;font:600 12px var(--body);color:var(--paper);background:rgba(12,14,18,.7);border:1px solid var(--line);padding:4px 8px;pointer-events:none;font-variant-numeric:tabular-nums}
-body.touch #ping{bottom:auto;top:10px}
 #hostBox .group{display:flex;flex-direction:column;gap:8px}
 #hostBox .gl{margin:0}
 #hostBox .btns{margin-top:4px}
@@ -185,16 +157,6 @@ body.touch #ping{bottom:auto;top:10px}
 
 <div id="stage">
   <canvas id="c" aria-label="Pista de carreras"></canvas>
-
-  <div id="touch" aria-hidden="false">
-    <button class="tb big" id="bL" aria-label="Girar a la izquierda"><i class="l"></i></button>
-    <button class="tb big" id="bR" aria-label="Girar a la derecha"><i class="r"></i></button>
-    <button class="tb big" id="bT" aria-label="Acelerar">Gas</button>
-    <button class="tb big" id="bB" aria-label="Frenar">Freno</button>
-    <button class="tb sm" id="bD" aria-label="Abrir DRS">DRS</button>
-    <button class="tb sm" id="bE" aria-label="Energía extra">ERS</button>
-    <button class="tb sm" id="bP" aria-label="Pausa">II</button>
-  </div>
 
   <section class="screen center" id="nameS" hidden>
     <div class="card">
@@ -710,12 +672,11 @@ function carSprite(team, shadow) {
 }
 let sprites = [], shadowSpr = null;
 
-const isTouch = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 /* ============================================================
    Canvas principal, tamaño y calidad adaptativa
    ============================================================ */
 const cv = $('#c'), ctx = cv.getContext('2d', { alpha: false });
-let CW = 1, CH = 1, UI = 1, resScale = 1, zbase = 1, cssK = 1, tallTouch = false;
+let CW = 1, CH = 1, UI = 1, resScale = 1, zbase = 1;
 function resize() {
   const r = cv.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2) * resScale;
@@ -725,7 +686,6 @@ function resize() {
   CW = cv.width; CH = cv.height;
   UI = clamp(Math.min(CW / 1150, CH / 680), 0.5, 1.5);
   zbase = Math.min(CH / 560, CW / 520);
-  cssK = CW / Math.max(1, r.width); tallTouch = isTouch && r.height > r.width;
 }
 
 /* ============================================================
@@ -1094,17 +1054,16 @@ function audioUpdate(c, active) {
 function setMuted(m) { muted = m; try { localStorage.setItem('perla-mute', m ? '1' : '0'); } catch (e) { } applyVol(); if (R && R.state !== 'demo') toast(m ? 'SONIDO NO' : 'SONIDO SÍ', '#98a2ae', 0.9); }
 
 /* ============================================================
-   Entrada: teclado, táctil y mando
+   Entrada: teclado y mando
    ============================================================ */
-const K = {}, T = { left: 0, right: 0, thr: 0, brk: 0, boost: 0 }, GP = { on: false, steer: 0, thr: 0, brk: 0, boost: false };
+const K = {}, GP = { on: false, steer: 0, thr: 0, brk: 0, boost: false };
 let paused = false, showFps = false;
-if (isTouch) document.body.classList.add('touch');
 
 let brkS = 0, steerS = 0, thrS = 0, inT = 0;
 function readInput() {
-  let st = ((K.ArrowRight || K.KeyD || T.right) ? 1 : 0) - ((K.ArrowLeft || K.KeyA || T.left) ? 1 : 0);
-  let th = (K.ArrowUp || K.KeyW || T.thr) ? 1 : 0, br = (K.ArrowDown || K.KeyS || K.Space || T.brk) ? 1 : 0;
-  let bo = !!(K.ShiftLeft || K.ShiftRight || T.boost);
+  let st = ((K.ArrowRight || K.KeyD) ? 1 : 0) - ((K.ArrowLeft || K.KeyA) ? 1 : 0);
+  let th = (K.ArrowUp || K.KeyW) ? 1 : 0, br = (K.ArrowDown || K.KeyS || K.Space) ? 1 : 0;
+  let bo = !!(K.ShiftLeft || K.ShiftRight);
   inp.digital = true;
   const gps = navigator.getGamepads ? navigator.getGamepads() : null;
   if (gps) for (const gp of gps) {
@@ -1122,7 +1081,7 @@ function readInput() {
   // freno progresivo: muerde suave y va subiendo mientras lo mantienes (máx. 80%)
   const nowT = performance.now(), bdt = Math.min(0.05, (nowT - (readInput.t || nowT)) / 1000); readInput.t = nowT;
   if (br > 0) { const cap = 0.8 * br; brkS = brkS === 0 ? 0.25 * br : Math.min(cap, brkS + bdt * 0.6); br = Math.min(br, brkS); } else brkS = 0;
-  // dirección y acelerador suaves: el giro y el gas se van acercando al valor, sin saltos (táctil y teclado)
+  // dirección y acelerador suaves: el giro y el gas se van acercando al valor, sin saltos
   const nowS = performance.now(), dS = Math.min(0.05, (nowS - (inT || nowS)) / 1000); inT = nowS;
   steerS += (st - steerS) * Math.min(1, dS * 8); thrS += (th - thrS) * Math.min(1, dS * 6);
   inp.steer = Math.abs(steerS) < 0.002 ? 0 : steerS; inp.thr = thrS; inp.brk = br; inp.boost = bo;
@@ -1148,16 +1107,6 @@ window.addEventListener('blur', () => { for (const k in K) K[k] = false; if (R &
 document.addEventListener('visibilitychange', () => { if (document.hidden && R && !MP.inRace && (R.state === 'race' || R.state === 'grid')) setPause(true); });
 
 function askDrs() { if (isGuest()) MP.fl |= 2; else R.player.drsReq = true; }
-function bindBtn(id, key, fn) {
-  const el = $(id);
-  const on = e => { e.preventDefault(); initAudio(); try { el.setPointerCapture(e.pointerId); } catch (_) { } if (key) T[key] = 1; el.classList.add('on'); if (fn) fn(); };
-  const off = e => { if (key) T[key] = 0; el.classList.remove('on'); };
-  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
-  el.addEventListener('contextmenu', e => e.preventDefault());
-}
-bindBtn('#bL', 'left'); bindBtn('#bR', 'right'); bindBtn('#bT', 'thr'); bindBtn('#bB', 'brk'); bindBtn('#bE', 'boost');
-bindBtn('#bD', null, () => { if (R && R.player && R.state !== 'demo') askDrs(); });
-bindBtn('#bP', null, () => togglePause());
 
 /* ============================================================
    Menús y flujo
@@ -1186,7 +1135,7 @@ function refreshMenu() {
   $('#bestLine').innerHTML = bestRecord != null ? 'Tu mejor vuelta <b>' + fmt(bestRecord) + '</b>' : 'Aún no hay vueltas registradas.';
   try { localStorage.setItem('perla-cfg', JSON.stringify(cfg)); } catch (e) { }
 }
-function showScreen(name) { ['#home','#nameS','#mpS','#crS','#lbS','#trS','#rpS'].forEach(s => $(s).hidden = true); el.menu.hidden = name !== 'menu'; el.pause.hidden = name !== 'pause'; el.results.hidden = name !== 'results'; $('#touch').hidden = name === 'menu' || name === 'results'; }
+function showScreen(name) { ['#home','#nameS','#mpS','#crS','#lbS','#trS','#rpS'].forEach(s => $(s).hidden = true); el.menu.hidden = name !== 'menu'; el.pause.hidden = name !== 'pause'; el.results.hidden = name !== 'results'; }
 function toMenu() { if (MP.inRace) { mpReturnLobby(); return; } if (ED.testing) { edBack(); return; } paused = false; showScreen('menu'); newRace(true); refreshMenu(); }
 function startFromMenu() { initAudio(); startRace(); }
 function startRace() {
@@ -1363,7 +1312,7 @@ function hud(alpha) {
   }
   // velocímetro
   if (p) {
-    const bw = 262 * u, bh = 96 * u, bx = CW / 2 - bw / 2, by = CH - bh - M - (tallTouch ? 104 * cssK : 0);
+    const bw = 262 * u, bh = 96 * u, bx = CW / 2 - bw / 2, by = CH - bh - M;
     rect(bx, by, bw, bh, 'rgba(12,14,18,.72)');
     const frac = clamp((p.rpm - 5200) / 7600, 0, 1), lit = Math.round(frac * 12);
     for (let i = 0; i < 12; i++) {
@@ -1486,7 +1435,7 @@ function loadMap(i) {
    ============================================================ */
 function nameGet() { try { return (localStorage.getItem('perla-name') || '').trim(); } catch (e) { return ''; } }
 function showHome() {
-  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true; $('#nameS').hidden = true;
+  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#nameS').hidden = true;
   ['#mpS','#crS','#lbS','#trS','#rpS'].forEach(s => $(s).hidden = true);
   $('#home').hidden = false; const n = nameGet(); $('#hello').textContent = n ? 'Hola, ' + n : 'Hola'; $('#hMsg').textContent = '';
   setTimeout(() => $('#hSingle').focus(), 0);
@@ -1526,7 +1475,7 @@ async function mpInit() {
 }
 function mpShow(id) {
   ['#home', '#nameS', '#mpS', '#crS', '#lbS', '#trS', '#rpS'].forEach(s => $(s).hidden = s !== id);
-  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true;
+  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true;
 }
 function updateRoom(patch) { if (MP.code && window.GPFB) window.GPFB.roomUpdate(MP.code, patch).catch(() => { }); }
 
@@ -1718,7 +1667,7 @@ function mpReturnLobby() {
   if (window.GPFB && MP.code) window.GPFB.live(MP.code, MP.uid, { race: 0, n: MP.seq = (MP.seq || 0) + 1 }).catch(() => { });
   if (MP.isHost) updateRoom({ status: 'lobby' });
   paused = false; newRace(true);
-  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true;
+  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true;
   showLobby();
 }
 /* Carrera en línea: el anfitrión simula todos los coches y decide.
@@ -1973,7 +1922,7 @@ function openEditor(ref) {
   showEditor();
 }
 function showEditor() {
-  ED.on = true; ED.testing = false; paused = false; showScreen(null); $('#touch').hidden = true; $('#edS').hidden = false; $('#bS').hidden = true; $('#edName').value = ED.n;
+  ED.on = true; ED.testing = false; paused = false; showScreen(null); $('#edS').hidden = false; $('#bS').hidden = true; $('#edName').value = ED.n;
   edChips(); edFit(); edBuild();
 }
 function edChips() {
