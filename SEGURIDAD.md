@@ -39,7 +39,11 @@ Las solicitudes llevan datos de conexión (incluida la IP pública), así que na
 - **Las credenciales TURN** de un servidor dedicado viajan con los datos de la sala. Úsalas solo para ese TURN.
 - **La clave de API de Firebase** que aparece en `index.html` es pública por diseño: lo que protege los datos son las reglas. Para frenar a quien use esa clave desde scripts, se puede activar [App Check](https://firebase.google.com/docs/app-check) más adelante.
 
-## 4. Servidor dedicado
+## 4. Estadísticas de visitas
+
+El juego usa [Vercel Web Analytics](https://vercel.com/docs/analytics/privacy-policy) para contar visitas. No usa cookies ni guarda la IP ni datos personales: solo cuenta páginas vistas, país, navegador, dispositivo y el sitio desde el que llegó cada visita. No se carga en el servidor dedicado.
+
+## 5. Servidor dedicado
 
 - No lo ejecutes como `root`: con `root`, Chrome tiene que funcionar sin su aislamiento (*sandbox*).
 - El Chrome del servidor solo puede abrir el juego. Si la página intenta ir a otro sitio, el servidor se cierra.
