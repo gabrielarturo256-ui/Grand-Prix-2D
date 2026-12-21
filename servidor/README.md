@@ -130,3 +130,20 @@ Crea la pista en el juego (**Pistas → Crear pista**), pulsa **Exportar** y cop
 ```bash
 cd Grand-Prix-2D/servidor && git pull && npm install && sudo systemctl restart gran-premio-perla
 ```
+
+El juego que usa el servidor se actualiza solo: cuando se publica una versión nueva, el servidor se reinicia entre carreras. `git pull` hace falta para lo que corre en tu VPS (`servidor.js`, `sala.js`, los ejemplos y la documentación).
+
+### Si vienes de una versión sin dueños ni scripts
+
+1. Actualiza con el comando de arriba.
+2. Entra al juego, ve a **Multijugador** y copia tu ID de jugador (abajo, «Tu ID de jugador»).
+3. En `servidor.json`, agrega tu ID como dueño y, si quieres comandos, un script. Para empezar puedes copiar el ejemplo: `cp ejemplos/comunidad.js mi-sala.js`.
+   ```json
+   "duenos": ["tu-ID"],
+   "admins": [],
+   "script": "mi-sala.js"
+   ```
+4. Reinicia el servidor. En el registro debe salir `Script cargado: mi-sala.js`.
+5. Desde ahí, cada vez que cambies el script, escribe `recargar` en la consola o en `ordenes.txt`: no hace falta reiniciar.
+
+Los jugadores que tengan abierta la página desde antes de la actualización deben recargarla para poder entrar.

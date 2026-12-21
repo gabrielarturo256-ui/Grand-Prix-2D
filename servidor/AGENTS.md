@@ -68,7 +68,7 @@ sudo -u perla cp servidor.ejemplo.json servidor.json
 sudo -u perla nano servidor.json
 ```
 
-Rellena `nombre`, `codigo`, `contrasena`, `vueltas`, `bots`, `minJugadores` y `pistas` con lo que dijo la persona. Todas las claves están explicadas en el [README](README.md#configuración-servidorjson). Si hay pistas propias, cópialas a `/opt/perla/juego/servidor/pistas/` (deja `"pistas/"` en la lista) y luego `sudo chown -R perla:perla /opt/perla/juego/servidor/pistas`.
+Rellena `nombre`, `codigo`, `contrasena`, `vueltas`, `bots`, `minJugadores`, `pistas`, `duenos` y `admins` con lo que dijo la persona. Si quiere comandos de chat, pon su script en `script` (o copia `ejemplos/comunidad.js` como `mi-sala.js` y pon `"script": "mi-sala.js"`). Todas las claves están explicadas en el [README](README.md#configuración-servidorjson). Si hay pistas propias, cópialas a `/opt/perla/juego/servidor/pistas/` (deja `"pistas/"` en la lista) y luego `sudo chown -R perla:perla /opt/perla/juego/servidor/pistas`.
 
 Prueba a mano durante un minuto:
 
@@ -76,7 +76,7 @@ Prueba a mano durante un minuto:
 cd /opt/perla/juego/servidor && sudo -u perla timeout 60 node servidor.js
 ```
 
-**Comprueba:** aparece la línea `Sala abierta: "<nombre>" · código XXXXX`. Si aparece `Pista ignorada`, esa pista tiene un problema: díselo a la persona. Si Chrome no arranca, vuelve a ejecutar el último comando del paso 3 y revisa el mensaje de error.
+**Comprueba:** aparece la línea `Sala abierta: "<nombre>" · código XXXXX` y, si hay script, `Script cargado: <archivo>`. Si sale `[script] no se pudo cargar`, muestra el error a la persona. Si aparece `Pista ignorada`, esa pista tiene un problema: díselo a la persona. Si Chrome no arranca, vuelve a ejecutar el último comando del paso 3 y revisa el mensaje de error.
 
 ## 5. Dejarlo como servicio
 
@@ -103,6 +103,8 @@ Pide a la persona que intente entrar desde el juego. Si sale «No se pudo conect
 - Enviar una orden: `echo "estado" | sudo -u perla tee -a /opt/perla/juego/servidor/ordenes.txt >/dev/null; sleep 3; journalctl -u gran-premio-perla -n 3 --no-pager`
 - Reiniciar: `sudo systemctl restart gran-premio-perla`
 - Replays: en `/opt/perla/juego/servidor/replays/` (un `.gpr` y un `.json` por carrera). Su formato está en [docs/formatos.md](docs/formatos.md) por si la persona quiere un bot que los publique.
-- Actualizar: `cd /opt/perla/juego/servidor && sudo -u perla -H git -C /opt/perla/juego pull && sudo -u perla -H npm install --omit=dev && sudo systemctl restart gran-premio-perla`
+- Actualizar: `cd /opt/perla/juego/servidor && sudo -u perla -H git -C /opt/perla/juego pull && sudo -u perla -H npm install --omit=dev && sudo systemctl restart gran-premio-perla`. Si el `servidor.json` de la persona no tiene `duenos` ni `script`, pregúntale si quiere agregarlos (ver «Si vienes de una versión sin dueños ni scripts» en el [README](README.md#actualizar)).
+- Cambiar los comandos: edita el script de la persona y envía la orden `recargar`. Revisa el registro: un error sale como `[script] …` con la línea. La API está en [docs/scripts.md](docs/scripts.md).
+- Dar admin a alguien mientras el servidor esté encendido: orden `admin <nombre>`. Para que sea siempre, agrega su ID en `admins` y reinicia.
 
 Cuando se publica una versión nueva del juego, el servidor se reinicia solo entre carreras (systemd lo vuelve a abrir). No hace falta hacer nada.
