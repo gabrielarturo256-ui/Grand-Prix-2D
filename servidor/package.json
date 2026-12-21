@@ -1,0 +1,16 @@
+{
+  "name": "gran-premio-perla-servidor",
+  "version": "1.0.0",
+  "description": "Servidor dedicado para salas de Gran Premio Perla: una sala siempre abierta que guarda los replays.",
+  "main": "servidor.js",
+  "private": true,
+  "scripts": {
+    "start": "node servidor.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "puppeteer": "^24.0.0"
+  }
+}

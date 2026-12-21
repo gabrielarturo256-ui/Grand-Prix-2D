@@ -1,0 +1,17 @@
+{
+  "juego": "https://grand-prix2d.vercel.app/",
+  "nombre": "Servidor de la comunidad",
+  "codigo": "",
+  "contrasena": "",
+  "maxJugadores": 8,
+  "minJugadores": 2,
+  "vueltas": 5,
+  "bots": 0,
+  "pistas": ["Pacífico", "Costa", "Desierto", "Nieve", "pistas/"],
+  "orden": "orden",
+  "esperaLobby": 20,
+  "esperaFinal": 60,
+  "duracionMaxima": 30,
+  "carpetaReplays": "replays",
+  "maxReplays": 500
+}

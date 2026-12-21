@@ -1,0 +1,17 @@
+[Unit]
+Description=Servidor dedicado de Gran Premio Perla
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=perla
+WorkingDirectory=/opt/perla/juego/servidor
+ExecStart=/usr/bin/node servidor.js servidor.json
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+# Chrome usa bastante memoria; si el VPS es pequeño, esto evita que se lleve todo el sistema
+MemoryMax=900M
+
+[Install]
+WantedBy=multi-user.target
