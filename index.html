@@ -91,7 +91,7 @@ kbd{font:600 11px var(--body);padding:2px 6px;border:1px solid var(--line);borde
 @media (max-height:520px){ h1{font-size:40px} .panel{gap:8px} .eyebrow{display:none} }
 #bS{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(50% - 22px);width:44px;height:44px;padding:0;border-radius:50%;border:2px solid rgba(236,239,243,.35);background:rgba(14,16,20,.55);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 #bS svg{width:24px;height:24px;fill:none;stroke:var(--paper);stroke-width:2;stroke-linecap:round}
-#settings:not([hidden]) ~ #bS,#results:not([hidden]) ~ #bS{display:none}
+#settings:not([hidden]) ~ #bS,#keysS:not([hidden]) ~ #bS,#results:not([hidden]) ~ #bS{display:none}
 .srow{display:grid;grid-template-columns:76px 1fr 48px;gap:12px;align-items:center;font:600 14px var(--body)}
 .srow output{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px}
@@ -153,6 +153,122 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
 .rrow:hover{border-color:rgba(236,239,243,.35);background:#141820}
 @media (prefers-reduced-motion:reduce){.screen:not([hidden]),.screen:not([hidden]) > .card,.screen:not([hidden]) > .panel{animation:none}*{transition:none!important}}
 @media (prefers-reduced-motion:reduce){ *{scroll-behavior:auto} }
+
+/* ============================================================
+   Rediseño: mismos colores y estilo minimalista, con superficies de vidrio,
+   bordes redondeados y botones con efectos. Va al final para mandar sobre lo anterior.
+   ============================================================ */
+:root{
+  --r-xs:6px; --r-sm:10px; --r:12px; --r-lg:20px;
+  --glass:linear-gradient(180deg,rgba(34,38,46,.9),rgba(20,23,29,.92));
+  --edge:rgba(255,255,255,.08); --edge-hi:rgba(255,255,255,.2);
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35);
+  --glow:0 8px 26px rgba(255,59,47,.38);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+/* tarjetas */
+.card{border-radius:var(--r-lg);background:var(--glass);border:1px solid var(--edge);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.05);
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);padding:26px;gap:16px;position:relative}
+.card::before{content:'';position:absolute;top:0;left:26px;width:64px;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,var(--signal),#ff8a6a)}
+.card h2{letter-spacing:.01em}
+.center{background:radial-gradient(120% 90% at 50% 45%,rgba(8,9,12,.42),rgba(8,9,12,.78))}
+/* botones */
+.btn{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--r);padding:11px 20px;
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025));border:1px solid var(--edge);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 2px 8px rgba(0,0,0,.25);
+  transition:transform .18s var(--ease),box-shadow .18s var(--ease),border-color .18s,background .18s,filter .18s}
+.btn::after,.go::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-110%);transition:transform .7s var(--ease)}
+.btn:hover:not(:disabled)::after,.go:hover::after{transform:translateX(110%)}
+.btn:hover:not(:disabled){border-color:var(--edge-hi);transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 10px 24px rgba(0,0,0,.4);filter:none}
+.btn:active:not(:disabled){transform:translateY(0) scale(.97);box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.btn.main{background:linear-gradient(180deg,#ff5d51,#e2291f);border-color:rgba(255,140,128,.55);color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),var(--glow)}
+.btn.main:hover:not(:disabled){border-color:rgba(255,170,160,.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 32px rgba(255,59,47,.55)}
+.btn:disabled{opacity:.38;cursor:default}
+.btn:focus-visible,.go:focus-visible,.chip:focus-visible,.sw:focus-visible,.pick:focus-visible,.kbtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tarmac),0 0 0 4px var(--signal)}
+.btns{gap:10px}
+.rrow button{padding:6px 12px;font-size:15px;border-radius:var(--r-sm)}
+/* botón grande de salida */
+.go{position:relative;isolation:isolate;overflow:hidden;clip-path:none;border-radius:16px;padding:14px 30px;
+  background:linear-gradient(180deg,#ff5d51,#df271d);border:1px solid rgba(255,140,128,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 30px rgba(255,59,47,.42);transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.go:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 16px 40px rgba(255,59,47,.6);filter:none}
+.go:active{transform:scale(.97)}
+.go kbd{border-radius:var(--r-xs);border:0;background:rgba(0,0,0,.25)}
+/* fichas de opciones */
+.chips{gap:8px}
+.chip{border-radius:999px;padding:8px 16px;border:1px solid var(--edge);background:rgba(255,255,255,.04);
+  transition:transform .18s var(--ease),background .18s,border-color .18s,box-shadow .18s,color .18s}
+.chip:hover:not(:disabled){border-color:var(--edge-hi);background:rgba(255,255,255,.08);transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.3);filter:none}
+.chip[aria-pressed=true]{background:var(--paper);color:var(--tarmac);border-color:var(--paper);box-shadow:0 6px 18px rgba(236,239,243,.18)}
+/* escuderías */
+.teams{gap:10px}
+.sw{border-radius:var(--r);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 4px 12px rgba(0,0,0,.3);transition:transform .18s var(--ease),box-shadow .18s}
+.sw:hover{transform:translateY(-2px) scale(1.05)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--tarmac),0 0 0 4px var(--paper),0 8px 22px rgba(0,0,0,.45);transform:scale(1.06)}
+/* campos de texto */
+.tin,#nameIn{border-radius:var(--r);background:rgba(0,0,0,.28);border:1px solid var(--edge);padding:10px 14px;transition:border-color .18s,box-shadow .18s}
+.tin:focus,#nameIn:focus{outline:none;border-color:rgba(255,59,47,.7);box-shadow:0 0 0 3px rgba(255,59,47,.22)}
+/* listas */
+.rlist{gap:8px}
+.rrow{border-radius:var(--r);background:rgba(0,0,0,.22);border:1px solid var(--edge);padding:9px 12px}
+.rrow:hover{border-color:var(--edge-hi);background:rgba(255,255,255,.04)}
+.plist{border-radius:var(--r);border:1px solid var(--edge);background:rgba(0,0,0,.22);padding:4px;gap:2px}
+.pick{border:0;border-radius:var(--r-sm);padding:10px 14px;transition:background .15s,box-shadow .15s,padding .15s}
+.pick:hover{background:rgba(255,255,255,.05);padding-left:18px}
+.pick[aria-pressed=true]{background:rgba(236,239,243,.12);box-shadow:inset 3px 0 0 var(--signal)}
+/* menú principal */
+.menu{background:linear-gradient(90deg,rgba(12,14,18,.94) 0,rgba(12,14,18,.82) 40%,rgba(12,14,18,.25) 72%,rgba(12,14,18,0) 100%)}
+.kerb{border-radius:4px}
+#hBack{border-radius:999px;padding:8px 16px}
+.keys{border-radius:16px;background:var(--glass);border:1px solid var(--edge);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:14px 16px}
+.keys .kb{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.keys .kb i{font-style:normal;color:var(--mute);margin:0 2px}
+kbd{border-radius:var(--r-xs);border:1px solid var(--edge-hi);border-bottom-width:2px;background:rgba(255,255,255,.06);padding:2px 7px}
+.tuto{border-top-color:var(--edge)}
+.tuto summary{border-radius:var(--r-sm);padding:4px 0;transition:color .15s}
+.tuto summary:hover{color:var(--signal)}
+/* resultados */
+.table{border-radius:var(--r);overflow:hidden;border:1px solid var(--edge);background:rgba(0,0,0,.18)}
+.row{border-bottom-color:var(--edge);transition:background .15s}
+.row:not(.head):hover{background:rgba(255,255,255,.04)}
+.row.me{background:rgba(236,239,243,.1)}
+.row .chipc{border-radius:3px}
+/* deslizadores */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:28px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--signal) var(--p,50%),rgba(255,255,255,.12) var(--p,50%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:rgba(255,255,255,.12)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:999px;background:var(--signal)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--paper);border:0;box-shadow:0 0 0 4px rgba(255,59,47,.35),0 2px 6px rgba(0,0,0,.4);transition:transform .15s}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--paper);border:0;box-shadow:0 0 0 4px rgba(255,59,47,.35)}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15)}
+/* botones flotantes y pequeños avisos */
+#bS{background:rgba(20,23,29,.8);border:1px solid var(--edge-hi);box-shadow:0 6px 18px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .25s var(--ease),border-color .2s,box-shadow .2s}
+#bS svg{transition:transform .5s var(--ease)}
+#bS:hover{border-color:var(--signal);box-shadow:var(--glow)}
+#bS:hover svg{transform:rotate(90deg)}
+#ping{border-radius:999px;padding:4px 10px;border-color:var(--edge);background:rgba(12,14,18,.75)}
+/* reproductor y editor */
+#rpBar{border-radius:18px;background:var(--glass);border:1px solid var(--edge);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.edpan{background:var(--glass)}
+.edbox canvas{border-radius:var(--r)}
+/* configurar teclas */
+.kgrid{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(74px,96px));gap:8px;align-items:center}
+.kgrid .kh{font:600 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);text-align:center}
+.kgrid .kh:first-child{text-align:left}
+.kname{font:600 15px var(--body)}
+.kbtn{height:38px;border-radius:var(--r-sm);border:1px solid var(--edge);background:rgba(255,255,255,.05);font:700 15px var(--body);color:var(--paper);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px;transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
+.kbtn:hover{border-color:var(--edge-hi);background:rgba(255,255,255,.09);transform:translateY(-1px)}
+.kbtn.empty{color:var(--mute);font-weight:500}
+.kbtn.wait{border-color:var(--signal);color:var(--signal);animation:kPulse 1s ease-in-out infinite}
+.kbtn.flash{animation:kFlash .7s ease}
+@keyframes kPulse{50%{box-shadow:0 0 0 4px rgba(255,59,47,.25)}}
+@keyframes kFlash{0%{background:rgba(255,194,61,.35)}100%{background:rgba(255,255,255,.05)}}
+#kMsg{min-height:20px}
+@media (max-width:520px){.kgrid{grid-template-columns:minmax(0,1fr) repeat(3,minmax(58px,1fr))}.kname{font-size:13px}}
+@media (prefers-reduced-motion:reduce){.btn::after,.go::after{display:none}.kbtn.wait{animation:none}}
 </style>
 
 <div id="stage">
@@ -161,7 +277,7 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
   <section class="screen center" id="nameS" hidden>
     <div class="card">
       <h2>¿Cómo te llamas?</h2>
-      <input id="nameIn" maxlength="16" placeholder="Tu nombre" autocomplete="off" style="font:600 18px var(--body);padding:10px 12px;background:#0f1216;color:var(--paper);border:1px solid var(--line)">
+      <input id="nameIn" maxlength="16" placeholder="Tu nombre" autocomplete="off" style="font:600 18px var(--body);color:var(--paper)">
       <div class="btns"><button class="btn main" id="nameOk">Entrar</button></div>
     </div>
   </section>
@@ -237,21 +353,15 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
       <div class="group"><div class="gl">Escudería <b id="teamName"></b></div><div class="teams" id="g-team"></div></div>
       <button class="go" id="btnStart">Salir a pista <kbd>Enter</kbd></button>
       <p class="best" id="bestLine"></p>
-      <dl class="keys">
-        <dt><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd></dt><dd>Girar</dd>
-        <dt><kbd>↑</kbd> / <kbd>W</kbd> &nbsp; <kbd>↓</kbd> / <kbd>S</kbd> / <kbd>Espacio</kbd></dt><dd>Acelerar y frenar (el freno es progresivo)</dd>
-        <dt><kbd>E</kbd></dt><dd>Abrir DRS en las rectas marcadas</dd>
-        <dt><kbd>Shift</kbd></dt><dd>Energía extra (se recarga al frenar)</dd>
-        <dt><kbd>R</kbd> <kbd>P</kbd> <kbd>M</kbd> <kbd>F</kbd></dt><dd>Volver a pista, pausa, sonido, fotogramas</dd>
-      </dl>
+      <dl class="keys" id="keyHelp" aria-label="Teclas"></dl>
       <details class="tuto">
         <summary>Cómo jugar (30 segundos)</summary>
         <ol>
           <li><b>Sal en parrilla:</b> espera a que se apaguen las luces para arrancar.</li>
-          <li><b>Frena antes de la curva:</b> mantén ↓ o Espacio; el freno sube poco a poco.</li>
-          <li><b>Usa el DRS:</b> con E en las rectas verdes, para ir más rápido.</li>
+          <li><b>Frena antes de la curva:</b> mantén <span data-k="brk"></span>; el freno sube poco a poco.</li>
+          <li><b>Usa el DRS:</b> con <span data-k="drs"></span> en las rectas verdes, para ir más rápido.</li>
           <li><b>Mantente en pista:</b> tres avisos de límites, y luego +3 s por cada salida.</li>
-          <li><b>Te atoraste:</b> pulsa R para volver a la última posición segura.</li>
+          <li><b>Te atoraste:</b> pulsa <span data-k="reset"></span> para volver a la última posición segura.</li>
         </ol>
       </details>
     </div>
@@ -330,7 +440,18 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
       <label class="srow"><span>General</span><input type="range" id="sVol" min="0" max="100" step="5"><output id="oVol"></output></label>
       <label class="srow"><span>Motor</span><input type="range" id="sEng" min="0" max="100" step="5"><output id="oEng"></output></label>
       <label class="srow"><span>Efectos</span><input type="range" id="sFx" min="0" max="100" step="5"><output id="oFx"></output></label>
+      <div class="gl">Controles</div>
+      <div class="btns"><button class="btn" id="sKeys">Configurar teclas</button></div>
       <div class="btns"><button class="btn" id="sMute"></button><button class="btn main" id="sClose">Listo</button></div>
+    </div>
+  </section>
+  <section class="screen center" id="keysS" hidden>
+    <div class="card" role="dialog" aria-label="Teclas">
+      <h2>Teclas</h2>
+      <p class="tip">Cada acción puede tener hasta tres teclas. Escape (pausa) y Enter (menús) no se pueden cambiar.</p>
+      <div class="kgrid" id="kGrid"></div>
+      <p class="best" id="kMsg" aria-live="polite"></p>
+      <div class="btns"><button class="btn main" id="kDone">Listo</button><button class="btn" id="kReset">Restablecer</button></div>
     </div>
   </section>
   <button id="bS" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
@@ -1061,9 +1182,9 @@ let paused = false, showFps = false;
 
 let brkS = 0, steerS = 0, thrS = 0, inT = 0;
 function readInput() {
-  let st = ((K.ArrowRight || K.KeyD) ? 1 : 0) - ((K.ArrowLeft || K.KeyA) ? 1 : 0);
-  let th = (K.ArrowUp || K.KeyW) ? 1 : 0, br = (K.ArrowDown || K.KeyS || K.Space) ? 1 : 0;
-  let bo = !!(K.ShiftLeft || K.ShiftRight);
+  let st = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+  let th = held('thr') ? 1 : 0, br = held('brk') ? 1 : 0;
+  let bo = held('boost');
   inp.digital = true;
   const gps = navigator.getGamepads ? navigator.getGamepads() : null;
   if (gps) for (const gp of gps) {
@@ -1088,19 +1209,19 @@ function readInput() {
 }
 
 window.addEventListener('keydown', e => {
-  if (sEl.hidden && !(e.target && e.target.tagName === 'INPUT') && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && !(e.target && e.target.tagName === 'BUTTON' && e.code === 'Space')) e.preventDefault();
+  if (sEl.hidden && !(e.target && e.target.tagName === 'INPUT') && (/^Arrow/.test(e.code) || e.code === 'Space' || actOf(e.code)) && !(e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter'))) e.preventDefault();
   if (e.target && e.target.tagName === 'INPUT') return;
   initAudio();
-  if (!sEl.hidden) { if (e.code === 'Escape' || e.code === 'KeyP') closeSettings(); return; }
+  if (!sEl.hidden) { if (e.code === 'Escape' || actOf(e.code) === 'pause') closeSettings(); return; }
   if (e.repeat) { K[e.code] = true; return; }
   K[e.code] = true;
-  const st = R && R.state, inMenu = !$('#menu').hidden, inRes = !$('#results').hidden;
+  const st = R && R.state, inMenu = !$('#menu').hidden, inRes = !$('#results').hidden, act = actOf(e.code);
   if (e.code === 'Enter') { if (e.target && e.target.tagName === 'BUTTON' && e.target.id !== 'btnStart' && !inRes) return; if (inMenu) startFromMenu(); else if (inRes) restart(); }
-  else if (e.code === 'KeyE') { if (R && R.player && st !== 'demo' && !paused) askDrs(); }
-  else if (e.code === 'KeyR') { if (R && R.player && !paused && (st === 'race' || st === 'done')) { if (isGuest()) MP.fl |= 4; else resetCar(R.player); } }
-  else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-  else if (e.code === 'KeyM') setMuted(!muted);
-  else if (e.code === 'KeyF') showFps = !showFps;
+  else if (act === 'drs') { if (R && R.player && st !== 'demo' && !paused) askDrs(); }
+  else if (act === 'reset') { if (R && R.player && !paused && (st === 'race' || st === 'done')) { if (isGuest()) MP.fl |= 4; else resetCar(R.player); } }
+  else if (act === 'pause' || e.code === 'Escape') togglePause();
+  else if (act === 'mute') setMuted(!muted);
+  else if (act === 'fps') showFps = !showFps;
 });
 window.addEventListener('keyup', e => { K[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in K) K[k] = false; if (R && !MP.inRace && (R.state === 'race' || R.state === 'grid')) setPause(true); });
@@ -1197,6 +1318,7 @@ function showResults() {
    ============================================================ */
 function T_(s, x, y, sz, col, al, w, it) { ctx.font = (it ? 'italic ' : '') + w + ' ' + sz + 'px ' + FD; ctx.fillStyle = col; ctx.textAlign = al || 'left'; ctx.fillText(s, x, y); }
 function rect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+function rr(x, y, w, h, col, r) { ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect && w > 0) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); ctx.fill(); }
 let fpsAcc = 0, fpsN = 0, fpsShow = 0, emaDt = 16, slowT = 0, frameMs = 0;
 
 function draw(alpha, dt) {
@@ -1258,8 +1380,8 @@ function hud(alpha) {
     const rows = R.order, rh = 25 * u, w = 168 * u; let y = M;
     for (let i = 0; i < rows.length; i++) {
       const c = rows[i], me = c === p;
-      rect(M, y, w, rh - 2 * u, me ? 'rgba(236,239,243,.95)' : 'rgba(12,14,18,.72)');
-      rect(M, y, 26 * u, rh - 2 * u, me ? '#0f1115' : 'rgba(255,255,255,.1)');
+      rr(M, y, w, rh - 2 * u, me ? 'rgba(236,239,243,.95)' : 'rgba(12,14,18,.72)', 6 * u);
+      rr(M, y, 26 * u, rh - 2 * u, me ? '#0f1115' : 'rgba(255,255,255,.1)', [6 * u, 0, 0, 6 * u]);
       T_(String(i + 1), M + 13 * u, y + rh / 2 - u, 16 * u, '#eceff3', 'center', 700, true);
       rect(M + 26 * u, y, 5 * u, rh - 2 * u, TEAMS[c.team].c);
       T_(c.code, M + 38 * u, y + rh / 2 - u, 17 * u, me ? '#0f1115' : '#eceff3', 'left', 700, false);
@@ -1275,7 +1397,7 @@ function hud(alpha) {
   // cabecera de vuelta
   if (p) {
     const cxm = CW / 2, bw = 230 * u, bh = 62 * u, bx = cxm - bw / 2, by = M;
-    rect(bx, by, bw, bh, 'rgba(12,14,18,.72)');
+    rr(bx, by, bw, bh, 'rgba(12,14,18,.72)', 12 * u);
     const lapN = clamp(Math.floor(Math.max(0, p.dist) / L) + 1, 1, R.laps);
     T_(race ? 'VUELTA ' + lapN + '/' + R.laps : 'CONTRARRELOJ · V' + (R.lapList.length + 1), cxm, by + 13 * u, 14 * u, '#98a2ae', 'center', 600, false);
     const lt = (R.state === 'grid') ? 0 : Math.max(0, R.t - p.lapT0);
@@ -1287,7 +1409,7 @@ function hud(alpha) {
       const cp = Math.floor((((p.dist % L) + L) % L) / (DSA * 8)) - 1;
       if (cp >= 0 && R.curSplits[cp] > 0 && R.bestSplits[cp] > 0) {
         const d = R.curSplits[cp] - R.bestSplits[cp], col = d <= 0 ? '#1fd88f' : '#ff3b2f', s = (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(3);
-        rect(bx + bw + 6 * u, by, 78 * u, 28 * u, col); T_(s, bx + bw + 45 * u, by + 14 * u, 19 * u, '#0f1115', 'center', 800, true);
+        rr(bx + bw + 6 * u, by, 78 * u, 28 * u, col, 8 * u); T_(s, bx + bw + 45 * u, by + 14 * u, 19 * u, '#0f1115', 'center', 800, true);
       }
     }
     if (p.lastLap != null) T_('ÚLTIMA ' + fmt(p.lastLap), bx - 8 * u, by + 14 * u, 13 * u, '#98a2ae', 'right', 600, false);
@@ -1301,7 +1423,7 @@ function hud(alpha) {
   // minimapa
   if (mini) {
     const mw = 150 * u, mh = mw * mini.height / mini.width, mxp = CW - M - mw, myp = M;
-    rect(mxp - 4 * u, myp - 4 * u, mw + 8 * u, mh + 8 * u, 'rgba(12,14,18,.55)');
+    rr(mxp - 4 * u, myp - 4 * u, mw + 8 * u, mh + 8 * u, 'rgba(12,14,18,.55)', 12 * u);
     ctx.drawImage(mini, mxp, myp, mw, mh);
     const k = mw / mini.width;
     for (const c of R.cars) {
@@ -1313,11 +1435,11 @@ function hud(alpha) {
   // velocímetro
   if (p) {
     const bw = 262 * u, bh = 96 * u, bx = CW / 2 - bw / 2, by = CH - bh - M;
-    rect(bx, by, bw, bh, 'rgba(12,14,18,.72)');
+    rr(bx, by, bw, bh, 'rgba(12,14,18,.72)', 14 * u);
     const frac = clamp((p.rpm - 5200) / 7600, 0, 1), lit = Math.round(frac * 12);
     for (let i = 0; i < 12; i++) {
       const col = i < 4 ? '#1fd88f' : i < 8 ? '#ff3b2f' : '#4aa3ff';
-      ctx.globalAlpha = i < lit ? 1 : 0.16; rect(bx + 12 * u + i * 20 * u, by + 9 * u, 16 * u, 8 * u, col);
+      ctx.globalAlpha = i < lit ? 1 : 0.16; rr(bx + 12 * u + i * 20 * u, by + 9 * u, 16 * u, 8 * u, col, 3 * u);
     }
     ctx.globalAlpha = 1;
     T_(String(p.gear), bx + 36 * u, by + 50 * u, 52 * u, '#eceff3', 'center', 800, true);
@@ -1326,16 +1448,16 @@ function hud(alpha) {
     T_('KM/H', bx + bw - 14 * u, by + 53 * u, 14 * u, '#98a2ae', 'right', 600, false);
     // DRS y ERS
     const open = p.drs, av = p.drsAvail, pulse = av && !open ? 0.65 + 0.35 * Math.sin(performance.now() / 110) : 1;
-    ctx.globalAlpha = open || av ? pulse : 0.35; rect(bx + 72 * u, by + 72 * u, 44 * u, 16 * u, open ? '#1fd88f' : '#ffc23d'); ctx.globalAlpha = 1;
+    ctx.globalAlpha = open || av ? pulse : 0.35; rr(bx + 72 * u, by + 72 * u, 44 * u, 16 * u, open ? '#1fd88f' : '#ffc23d', 5 * u); ctx.globalAlpha = 1;
     T_('DRS', bx + 94 * u, by + 80 * u, 13 * u, '#0f1115', 'center', 800, false);
     T_('ERS', bx + 128 * u, by + 80 * u, 12 * u, '#98a2ae', 'left', 700, false);
-    rect(bx + 154 * u, by + 74 * u, 92 * u, 12 * u, 'rgba(255,255,255,.12)');
-    rect(bx + 154 * u, by + 74 * u, 92 * u * p.bat, 12 * u, p.boost ? '#ffffff' : '#4aa3ff');
+    rr(bx + 154 * u, by + 74 * u, 92 * u, 12 * u, 'rgba(255,255,255,.12)', 6 * u);
+    rr(bx + 154 * u, by + 74 * u, 92 * u * p.bat, 12 * u, p.boost ? '#ffffff' : '#4aa3ff', 6 * u);
   }
   // semáforo
   if (R.state === 'grid') {
     const cxm = CW / 2, w = 248 * u, h = 88 * u, x = cxm - w / 2, y = CH * 0.2;
-    rect(x, y, w, h, 'rgba(8,9,12,.88)');
+    rr(x, y, w, h, 'rgba(8,9,12,.88)', 16 * u);
     for (let i = 0; i < 5; i++) {
       const lx = x + 28 * u + i * 48 * u, on = i < R.lit;
       for (let r = 0; r < 2; r++) {
@@ -1349,7 +1471,7 @@ function hud(alpha) {
   if (toastQ.t > 0 && toastQ.txt) {
     const a = clamp(toastQ.t / 0.4, 0, 1), s = 1 + 0.12 * clamp((toastQ.dur - toastQ.t) * 6 < 1 ? 1 - (toastQ.dur - toastQ.t) * 6 : 0, 0, 1);
     ctx.globalAlpha = a; ctx.font = 'italic 800 ' + (44 * u * s) + 'px ' + FD; ctx.textAlign = 'center';
-    const tw = ctx.measureText(toastQ.txt).width + 40 * u; rect(CW / 2 - tw / 2, CH * 0.32 - 30 * u, tw, 60 * u, 'rgba(12,14,18,.72)');
+    const tw = ctx.measureText(toastQ.txt).width + 40 * u; rr(CW / 2 - tw / 2, CH * 0.32 - 30 * u, tw, 60 * u, 'rgba(12,14,18,.72)', 14 * u);
     ctx.fillStyle = toastQ.col; ctx.fillText(toastQ.txt, CW / 2, CH * 0.32 + 2 * u); ctx.globalAlpha = 1;
   }
 }
@@ -1404,7 +1526,7 @@ function mkChips(id, items, cur, pick) {
 function syncSettings() {
   mkChips('#g-cam', [[1, 'Gira con el coche'], [0, 'Fija (norte arriba)']], S.rot ? 1 : 0, v => { S.rot = !!v; saveS(); });
   const rows = [['sZoom', 'oZoom', 'zoom', 100], ['sVol', 'oVol', 'vol', 100], ['sEng', 'oEng', 'eng', 100], ['sFx', 'oFx', 'fx', 100]];
-  for (const [i, o, k, m] of rows) { $('#' + i).value = Math.round(S[k] * m); $('#' + o).textContent = Math.round(S[k] * m) + '%'; }
+  for (const [i, o, k, m] of rows) { $('#' + i).value = Math.round(S[k] * m); $('#' + o).textContent = Math.round(S[k] * m) + '%'; rangeFill($('#' + i)); }
   $('#sMute').textContent = muted ? 'Activar sonido' : 'Silenciar';
 }
 function openSettings() {
@@ -1420,6 +1542,100 @@ $('#sFx').addEventListener('change', () => beep(880, 0.12, 0.25));
 $('#sMute').addEventListener('click', () => { initAudio(); setMuted(!muted); syncSettings(); });
 $('#sClose').addEventListener('click', closeSettings);
 $('#bS').addEventListener('click', openSettings);
+/* ============================================================
+   Teclas configurables. Cada acción tiene hasta 3 teclas; se guardan en este navegador.
+   Escape (pausa y cerrar) y Enter (menús) quedan fijas.
+   ============================================================ */
+const ACTS = [
+  ['left', 'Girar a la izquierda', ['ArrowLeft', 'KeyA']],
+  ['right', 'Girar a la derecha', ['ArrowRight', 'KeyD']],
+  ['thr', 'Acelerar', ['ArrowUp', 'KeyW']],
+  ['brk', 'Frenar', ['ArrowDown', 'KeyS', 'Space']],
+  ['boost', 'Energía extra (ERS)', ['ShiftLeft', 'ShiftRight']],
+  ['drs', 'Abrir DRS', ['KeyE']],
+  ['reset', 'Volver a pista', ['KeyR']],
+  ['pause', 'Pausa', ['KeyP']],
+  ['mute', 'Sonido sí / no', ['KeyM']],
+  ['fps', 'Ver fotogramas', ['KeyF']]
+];
+const KSLOTS = 3, KFIXED = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'MetaLeft', 'MetaRight', 'ContextMenu', 'F5', 'F11', 'F12'];
+const KB = {};
+function keysDefault() { for (const [a, , d] of ACTS) KB[a] = d.slice(); }
+function keysLoad() {
+  keysDefault();
+  try {
+    const s = JSON.parse(localStorage.getItem('perla-keys') || 'null'); if (!s || typeof s !== 'object') return;
+    for (const [a] of ACTS) if (Array.isArray(s[a])) KB[a] = s[a].filter(c => typeof c === 'string' && c.length <= 32 && !KFIXED.includes(c)).slice(0, KSLOTS);
+  } catch (e) { }
+}
+function keysSave() { try { localStorage.setItem('perla-keys', JSON.stringify(KB)); } catch (e) { } }
+keysLoad();
+const held = a => KB[a].some(c => K[c]);
+const actOf = code => { for (const [a] of ACTS) if (KB[a].includes(code)) return a; return null; };
+// nombre de la tecla según la distribución del teclado (si el navegador la conoce)
+let KLAYOUT = null;
+try { if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { KLAYOUT = m; renderKeyHelp(); if (!$('#keysS').hidden) drawKeys(); }).catch(() => { }); } catch (e) { }
+const KNAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Espacio', ShiftLeft: 'Shift izq.', ShiftRight: 'Shift der.', ControlLeft: 'Ctrl izq.', ControlRight: 'Ctrl der.',
+  AltLeft: 'Alt', AltRight: 'Alt Gr', Backspace: 'Retroceso', Delete: 'Supr', Insert: 'Insert', Home: 'Inicio', End: 'Fin', PageUp: 'Re Pág', PageDown: 'Av Pág', CapsLock: 'Bloq Mayús' };
+function keyName(code) {
+  if (KNAMES[code]) return KNAMES[code];
+  const l = KLAYOUT && KLAYOUT.get(code); if (l && l.trim()) return l.toUpperCase();
+  let m;
+  if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
+  if ((m = /^Digit(\d)$/.exec(code))) return m[1];
+  if ((m = /^Numpad(.+)$/.exec(code))) return 'Num ' + ({ Add: '+', Subtract: '−', Multiply: '×', Divide: '/', Decimal: '.' }[m[1]] || m[1]);
+  return code;
+}
+// ayuda del menú y del tutorial, con las teclas actuales
+function kbdList(a, sep) { const f = document.createDocumentFragment(); KB[a].forEach((c, i) => { if (i) { const s = document.createElement('i'); s.textContent = sep || '/'; f.appendChild(s); } const k = document.createElement('kbd'); k.textContent = keyName(c); f.appendChild(k); }); if (!KB[a].length) { const s = document.createElement('i'); s.textContent = 'sin tecla'; f.appendChild(s); } return f; }
+function renderKeyHelp() {
+  const dl = $('#keyHelp'); if (!dl) return; dl.innerHTML = '';
+  const row = (acts, text) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.className = 'kb'; acts.forEach((a, i) => { if (i) { const s = document.createElement('i'); s.textContent = '·'; dt.appendChild(s); } dt.appendChild(kbdList(a)); }); dd.textContent = text; dl.append(dt, dd); };
+  row(['left', 'right'], 'Girar'); row(['thr', 'brk'], 'Acelerar y frenar (el freno es progresivo)'); row(['drs'], 'Abrir DRS en las rectas marcadas');
+  row(['boost'], 'Energía extra (se recarga al frenar)'); row(['reset', 'pause'], 'Volver a pista y pausa'); row(['mute', 'fps'], 'Sonido y fotogramas');
+  document.querySelectorAll('.tuto [data-k]').forEach(e => { e.textContent = ''; e.appendChild(kbdList(e.dataset.k, ' o ')); });
+}
+// pantalla para cambiarlas
+let KCAP = null; // { a, i } mientras se espera una tecla
+function drawKeys() {
+  const g = $('#kGrid'); g.innerHTML = '';
+  ['Acción', 'Tecla 1', 'Tecla 2', 'Tecla 3'].forEach(t => { const h = document.createElement('div'); h.className = 'kh'; h.textContent = t; g.appendChild(h); });
+  for (const [a, label] of ACTS) {
+    const n = document.createElement('div'); n.className = 'kname'; n.textContent = label; g.appendChild(n);
+    for (let i = 0; i < KSLOTS; i++) {
+      const b = document.createElement('button'), c = KB[a][i], wait = KCAP && KCAP.a === a && KCAP.i === i; b.type = 'button';
+      b.className = 'kbtn' + (wait ? ' wait' : c ? '' : ' empty'); b.textContent = wait ? 'Pulsa…' : c ? keyName(c) : '—';
+      b.setAttribute('aria-label', label + ', tecla ' + (i + 1) + ': ' + (c ? keyName(c) : 'ninguna'));
+      b.addEventListener('click', () => { KCAP = { a, i }; $('#kMsg').textContent = 'Pulsa la tecla para «' + label + '». Escape cancela; Retroceso o Supr la quita.'; drawKeys(); });
+      b.dataset.slot = a + i; g.appendChild(b);
+    }
+  }
+}
+function openKeys() { for (const k in K) K[k] = false; KCAP = null; sEl.hidden = true; $('#keysS').hidden = false; $('#kMsg').textContent = 'Toca una casilla y luego pulsa la tecla que quieras.'; drawKeys(); setTimeout(() => $('#kDone').focus(), 0); }
+function closeKeys() { KCAP = null; $('#keysS').hidden = true; sEl.hidden = false; renderKeyHelp(); syncSettings(); setTimeout(() => $('#sKeys').focus(), 0); }
+window.addEventListener('keydown', e => {
+  if ($('#keysS').hidden) return;
+  e.stopImmediatePropagation();
+  if (!KCAP) { if (e.code === 'Escape') { e.preventDefault(); closeKeys(); } return; }
+  e.preventDefault();
+  const { a, i } = KCAP, label = ACTS.find(x => x[0] === a)[1], msg = $('#kMsg');
+  if (e.code === 'Escape') { KCAP = null; msg.textContent = 'Sin cambios.'; drawKeys(); return; }
+  if (e.code === 'Backspace' || e.code === 'Delete') { KB[a].splice(i, 1); KCAP = null; keysSave(); msg.textContent = 'Tecla quitada de «' + label + '».'; drawKeys(); return; }
+  if (KFIXED.includes(e.code)) { msg.textContent = 'Esa tecla está reservada. Elige otra.'; return; }
+  let moved = '';
+  for (const [b, lb] of ACTS) { const j = KB[b].indexOf(e.code); if (j >= 0 && !(b === a && j === i)) { KB[b].splice(j, 1); if (b !== a) moved = lb; } } // una tecla, una acción
+  const list = KB[a].filter((c, j) => j !== i); list.splice(Math.min(i, list.length), 0, e.code); KB[a] = list.slice(0, KSLOTS);
+  KCAP = null; keysSave(); drawKeys();
+  msg.textContent = keyName(e.code) + ' ahora es «' + label + '»' + (moved ? ' (se quitó de «' + moved + '»).' : '.');
+  const b = document.querySelector('.kbtn[data-slot="' + a + KB[a].indexOf(e.code) + '"]'); if (b) b.classList.add('flash');
+}, true);
+$('#sKeys').addEventListener('click', openKeys);
+$('#kDone').addEventListener('click', closeKeys);
+$('#kReset').addEventListener('click', () => { keysDefault(); keysSave(); KCAP = null; drawKeys(); $('#kMsg').textContent = 'Teclas restablecidas.'; });
+// el color de avance de los deslizadores
+const rangeFill = r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min || 1) * 100) + '%');
+document.addEventListener('input', e => { if (e.target.type === 'range') rangeFill(e.target); });
+renderKeyHelp();
 function bestKey() { return cfg.map ? 'perla-best-' + cfg.map : 'perla-best'; }
 function loadMap(i) {
   MAP = mapOf(i); CP = MAP.cp; START_PT = MAP.st;
@@ -2170,7 +2386,7 @@ function repSet(t) {
     const gs = [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86], fr = Math.max(0, c.vf) / VMAX; let g = 0; while (g < 7 && fr > gs[g + 1]) g++;
     c.gear = g + 1; c.rpm = 5200 + 7600 * clamp((fr - gs[g]) / 0.13, 0, 1);
   });
-  updateOrder(); $('#rpSeek').value = t;
+  updateOrder(); $('#rpSeek').value = t; rangeFill($('#rpSeek'));
   const f = R.focus, lap = clamp(Math.floor(Math.max(0, f.dist) / L) + 1, 1, R.laps);
   $('#rpInfo').textContent = fmt(t).slice(0, -2) + ' / ' + fmt(RP.end).slice(0, -2) + '  ·  vuelta ' + lap + (R.mode === 'tt' ? '' : '/' + R.laps) + '  ·  ' + Math.round(Math.max(0, f.vf) * KMH) + ' km/h';
   $('#rpWho').textContent = f.code; $('#rpGo').textContent = RP.on ? 'Pausa' : 'Ver';
