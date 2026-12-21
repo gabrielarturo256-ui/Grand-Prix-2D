@@ -131,6 +131,8 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
 .tip{color:var(--mute);font-size:13px;margin:0}
 .srowX{display:flex;gap:10px;align-items:center}
 #hostBox{display:flex;flex-direction:column;gap:16px}
+#ping{position:absolute;left:max(10px,env(safe-area-inset-left,0px));bottom:10px;z-index:5;font:600 12px var(--body);color:var(--paper);background:rgba(12,14,18,.7);border:1px solid var(--line);padding:4px 8px;pointer-events:none;font-variant-numeric:tabular-nums}
+body.touch #ping{bottom:auto;top:10px}
 #hostBox .group{display:flex;flex-direction:column;gap:8px}
 #hostBox .gl{margin:0}
 #hostBox .btns{margin-top:4px}
@@ -305,6 +307,7 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
   </section>
   <button id="bS" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
 
+  <div id="ping" aria-live="off">Ping: —</div>
   <div id="boot">Preparando el circuito…</div>
 </div>
 
@@ -1370,40 +1373,36 @@ $('#hBack').addEventListener('click', showHome);
    Multijugador: salas, lobby, permisos de anfitrión y carrera en vivo
    db: rooms/<código>  ·  room: presencia por sala (posiciones)
    ============================================================ */
-const MP = { lobby: null, db: null, user: null, uid: null, inited: false, code: null, room: null, doc: null, isHost: false,
-  unsubDoc: null, unsubPeers: null, unsubList: null, hbIv: null, kickSeen: 0, startedFor: null, inRace: false, map: null, pT: 0 };
+const MP = { uid: null, inited: false, code: null, doc: null, isHost: false, peers: [], fullChecked: false,
+  unsubDoc: null, unsubLive: null, unsubList: null, leaveFn: null, hbIv: null, kickSeen: 0, startedFor: null, inRace: false, map: null, pT: 0 };
 const MPCHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 let crMap = 0, crLaps = 3, crMax = 8;
 function mpLabel() { return nameGet() || 'Jugador'; }
 async function mpInit() {
   if (MP.inited) return true;
-  try {
-    const cl = window.claude; if (!cl) return false;
-    MP.lobby = await cl.use('room'); MP.db = await cl.use('db'); MP.user = await cl.use('user');
-    if (MP.user) MP.uid = await MP.user.id();
-    MP.inited = !!(MP.lobby && MP.db && MP.uid);
-  } catch (e) { MP.inited = false; }
+  try { if (!window.GPFB) return false; MP.uid = await window.GPFB.ready(); MP.inited = !!MP.uid; }
+  catch (e) { MP.inited = false; }
   return MP.inited;
 }
 function mpShow(id) {
   ['#home', '#nameS', '#mpS', '#crS', '#lbS'].forEach(s => $(s).hidden = s !== id);
   el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true;
 }
-function updateRoom(patch) { if (MP.code && MP.db) MP.db.doc('rooms/' + MP.code).update(patch).catch(() => { }); }
+function updateRoom(patch) { if (MP.code && window.GPFB) window.GPFB.roomUpdate(MP.code, patch).catch(() => { }); }
 
 function showMP() {
   mpShow('#mpS'); $('#mpMsg').textContent = 'Conectando…';
   mpInit().then(ok => {
-    if (!ok) { $('#mpMsg').textContent = 'Multijugador no disponible en esta vista. Abre la página con tu cuenta.'; return; }
+    if (!ok) { $('#mpMsg').textContent = 'No se pudo conectar con el servidor. Revisa tu conexión.'; return; }
     $('#mpMsg').textContent = '';
-    if (!MP.unsubList) MP.unsubList = MP.db.collection('rooms').onSnapshot(snap => renderRooms(snap.docs), () => { $('#mpMsg').textContent = 'Error al cargar salas.'; });
+    if (!MP.unsubList) MP.unsubList = window.GPFB.rooms(docs => renderRooms(docs));
   });
 }
 function renderRooms(docs) {
   const list = $('#roomList'); list.innerHTML = ''; const now = Date.now(); let n = 0;
   docs.forEach(d => {
-    const id = d.id || (d.ref && d.ref.id), data = d.data && d.data(); if (!data || !id) return;
-    if (data.hb && now - data.hb > 20000) { MP.db.doc('rooms/' + id).delete().catch(() => { }); return; }
+    const id = d.id, data = d.data(); if (!data || !id) return;
+    if (data.hb && now - data.hb > 20000) { window.GPFB.roomDelete(id).catch(() => { }); return; }
     n++;
     const row = document.createElement('div'); row.className = 'rrow';
     const info = document.createElement('span');
@@ -1421,46 +1420,45 @@ function drawCreateChips() {
   chips('#c-max', [[2, '2'], [4, '4'], [8, '8']], crMax, v => { crMax = v; drawCreateChips(); });
 }
 async function createRoom() {
-  if (!(await mpInit())) { mpShow('#mpS'); $('#mpMsg').textContent = 'Multijugador no disponible en esta vista.'; return; }
+  if (!(await mpInit())) { mpShow('#mpS'); $('#mpMsg').textContent = 'No se pudo conectar con el servidor.'; return; }
   const name = ($('#crName').value.trim().slice(0, 24)) || ('Sala de ' + mpLabel());
   let code = ''; for (let i = 0; i < 5; i++) code += MPCHARS[Math.floor(Math.random() * MPCHARS.length)];
   const data = { name, code, hostId: MP.uid, hostName: mpLabel(), map: crMap, laps: crLaps, max: crMax, count: 1, status: 'lobby',
     hb: Date.now(), banned: {}, kick: { uid: '', n: 0, ban: false }, raceId: 0, startAt: 0, bots: 0 };
-  try { await MP.db.doc('rooms/' + code).set(data); }
-  catch (e) { mpShow('#mpS'); $('#mpMsg').textContent = 'No se pudo crear la sala (revisa tu acceso de escritura).'; return; }
+  try { await window.GPFB.roomSet(code, data); }
+  catch (e) { mpShow('#mpS'); $('#mpMsg').textContent = 'No se pudo crear la sala (revisa las reglas de Firestore).'; return; }
   enterRoom(code);
 }
 async function enterRoom(code) {
   mpShow('#mpS'); $('#mpMsg').textContent = 'Entrando…';
-  if (!(await mpInit())) { $('#mpMsg').textContent = 'Multijugador no disponible en esta vista.'; return; }
+  if (!(await mpInit())) { $('#mpMsg').textContent = 'No se pudo conectar con el servidor.'; return; }
   code = String(code || '').trim().toLowerCase();
-  const ref = MP.db.doc('rooms/' + code); let s;
-  try { s = await ref.get(); } catch (e) { $('#mpMsg').textContent = 'No se pudo leer la sala.'; return; }
-  if (!s.exists) { $('#mpMsg').textContent = 'Sala no encontrada.'; return; }
-  const d = s.data();
+  let d;
+  try { d = await window.GPFB.roomGet(code); } catch (e) { $('#mpMsg').textContent = 'No se pudo leer la sala.'; return; }
+  if (!d) { $('#mpMsg').textContent = 'Sala no encontrada.'; return; }
   if (d.banned && d.banned[MP.uid]) { $('#mpMsg').textContent = 'Estás baneado de esa sala.'; return; }
   if (d.status === 'racing') { $('#mpMsg').textContent = 'Esa carrera ya empezó.'; return; }
-  if (d.hb && Date.now() - d.hb > 20000) { ref.delete().catch(() => { }); $('#mpMsg').textContent = 'Esa sala ya se cerró.'; return; }
+  if (d.hb && Date.now() - d.hb > 20000) { window.GPFB.roomDelete(code).catch(() => { }); $('#mpMsg').textContent = 'Esa sala ya se cerró.'; return; }
   leaveRoom();
-  let room;
-  try { room = await MP.lobby.join(code); }
-  catch (e) { $('#mpMsg').textContent = 'No se pudo entrar a la sala: ' + ((e && (e.message || e.code)) || 'error desconocido'); return; }
-  if (room.peers().length > d.max) { room.leave().catch(() => { }); $('#mpMsg').textContent = 'La sala está llena.'; return; }
-  MP.room = room; MP.code = code; MP.doc = d; MP.isHost = d.hostId === MP.uid;
-  MP.kickSeen = (d.kick && d.kick.n) || 0; MP.map = d.map; MP.startedFor = null; MP.inRace = false;
-  room.presence({ uid: MP.uid, name: mpLabel(), team: cfg.team | 0, x: 0, y: 0, h: 0, race: 0 }).catch(() => { });
-  MP.unsubDoc = ref.onSnapshot(sn => onRoomDoc(sn));
-  MP.unsubPeers = room.onPeers(() => renderLobby());
-  if (MP.isHost) MP.hbIv = setInterval(() => { if (MP.code && MP.db) MP.db.doc('rooms/' + MP.code).update({ hb: Date.now(), count: MP.room ? MP.room.peers().length : 1 }).catch(() => { }); }, 5000);
+  MP.code = code; MP.doc = d; MP.isHost = d.hostId === MP.uid;
+  MP.kickSeen = (d.kick && d.kick.n) || 0; MP.map = d.map; MP.startedFor = null; MP.inRace = false; MP.fullChecked = false; MP.peers = [];
+  MP.leaveFn = await window.GPFB.join(code, MP.uid, { name: mpLabel(), team: cfg.team | 0, race: 0, x: 0, y: 0, h: 0 });
+  MP.unsubDoc = window.GPFB.roomWatch(code, (exists, data) => onRoomDoc(exists, data));
+  MP.unsubLive = window.GPFB.liveWatch(code, list => {
+    MP.peers = list;
+    if (!MP.fullChecked) { MP.fullChecked = true; if (list.length > d.max) { leaveRoom(); showMP(); $('#mpMsg').textContent = 'La sala está llena.'; return; } }
+    renderLobby();
+  });
+  if (MP.isHost) MP.hbIv = setInterval(() => { if (MP.code) window.GPFB.roomUpdate(MP.code, { hb: Date.now(), count: MP.peers.length || 1 }).catch(() => { }); }, 5000);
   showLobby();
 }
 function leaveRoom() {
-  if (MP.isHost && MP.code && MP.db) MP.db.doc('rooms/' + MP.code).delete().catch(() => { });
+  if (MP.isHost && MP.code && window.GPFB) window.GPFB.roomDelete(MP.code).catch(() => { });
   if (MP.unsubDoc) { MP.unsubDoc(); MP.unsubDoc = null; }
-  if (MP.unsubPeers) { MP.unsubPeers(); MP.unsubPeers = null; }
+  if (MP.unsubLive) { MP.unsubLive(); MP.unsubLive = null; }
   if (MP.hbIv) { clearInterval(MP.hbIv); MP.hbIv = null; }
-  if (MP.room) { MP.room.leave().catch(() => { }); }
-  MP.room = null; MP.code = null; MP.doc = null; MP.isHost = false; MP.inRace = false; MP.startedFor = null; MP.map = null; MP.kickSeen = 0;
+  if (MP.leaveFn) { MP.leaveFn(); MP.leaveFn = null; }
+  MP.code = null; MP.doc = null; MP.isHost = false; MP.inRace = false; MP.startedFor = null; MP.map = null; MP.kickSeen = 0; MP.peers = [];
 }
 function closedRoom(msg) { leaveRoom(); showMP(); $('#mpMsg').textContent = msg; }
 function showLobby() {
@@ -1478,21 +1476,21 @@ function drawHostChips() {
   chips('#l-bots', [[0, 'Sin bots'], [2, '2'], [4, '4'], [7, '7']], MP.doc ? (MP.doc.bots | 0) : 0, v => updateRoom({ bots: v }));
 }
 function renderLobby() {
-  if (!MP.room || !MP.code) return;
-  const peers = MP.room.peers();
+  if (!MP.code) return;
+  const peers = MP.peers;
   $('#lbCount').textContent = peers.length + '/' + (MP.doc ? MP.doc.max : '?');
   const list = $('#lbPlayers'); list.innerHTML = '';
   peers.forEach(p => {
-    const pr = p.presence || {};
+    const isMe = p.uid === MP.uid;
     const row = document.createElement('div'); row.className = 'rrow';
     const name = document.createElement('span');
-    name.textContent = (pr.name || 'Jugador') + (MP.doc && pr.uid === MP.doc.hostId ? '  · anfitrión' : '') + (p.isMe ? '  (tú)' : '');
+    name.textContent = (p.name || 'Jugador') + (MP.doc && p.uid === MP.doc.hostId ? '  · anfitrión' : '') + (isMe ? '  (tú)' : '');
     row.appendChild(name);
-    if (MP.isHost && !p.isMe && pr.uid) {
+    if (MP.isHost && !isMe && p.uid) {
       const k = document.createElement('button'); k.className = 'btn'; k.textContent = 'Expulsar';
-      k.addEventListener('click', () => hostAct(pr.uid, pr.name, false));
+      k.addEventListener('click', () => hostAct(p.uid, p.name, false));
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Banear';
-      b.addEventListener('click', () => hostAct(pr.uid, pr.name, true));
+      b.addEventListener('click', () => hostAct(p.uid, p.name, true));
       row.append(k, b);
     }
     list.appendChild(row);
@@ -1520,11 +1518,11 @@ function renderBans() {
     row.append(t, u); box.appendChild(row);
   });
 }
-function onRoomDoc(sn) {
+function onRoomDoc(exists, d) {
   if (!MP.code) return;
-  if (!sn.exists) { if (!MP.isHost) closedRoom('El anfitrión salió, la sala se cerró.'); return; }
-  const d = sn.data(); MP.doc = d;
-  if (!MP.isHost && d.hb && Date.now() - d.hb > 20000) { MP.db.doc('rooms/' + MP.code).delete().catch(() => { }); closedRoom('La sala se cerró: el anfitrión dejó de responder.'); return; }
+  if (!exists) { if (!MP.isHost) closedRoom('El anfitrión salió, la sala se cerró.'); return; }
+  MP.doc = d;
+  if (!MP.isHost && d.hb && Date.now() - d.hb > 20000) { window.GPFB.roomDelete(MP.code).catch(() => { }); closedRoom('La sala se cerró: el anfitrión dejó de responder.'); return; }
   if (d.kick && d.kick.uid === MP.uid && d.kick.n !== MP.kickSeen) {
     MP.kickSeen = d.kick.n;
     const msg = d.kick.ban ? 'Fuiste baneado de la sala.' : 'Fuiste expulsado de la sala.';
@@ -1543,14 +1541,14 @@ function onRoomDoc(sn) {
 function mpBeginRace() {
   if (!MP.code || !MP.doc) return;
   MP.inRace = true;
-  if (MP.room) MP.room.presence({ uid: MP.uid, name: mpLabel(), team: cfg.team | 0, race: 1 }).catch(() => { });
+  if (window.GPFB) window.GPFB.live(MP.code, MP.uid, { race: 1, name: mpLabel(), team: cfg.team | 0 }).catch(() => { });
   cfg.mode = 'race'; cfg.laps = MP.doc.laps || 3; cfg.map = MP.doc.map | 0;
   if (MAP !== MAPS[cfg.map]) loadMap(cfg.map);
   startRace();
 }
 function mpReturnLobby() {
   MP.inRace = false;
-  if (MP.room) MP.room.presence({ race: 0 }).catch(() => { });
+  if (window.GPFB && MP.code) window.GPFB.live(MP.code, MP.uid, { race: 0 }).catch(() => { });
   if (MP.isHost) updateRoom({ status: 'lobby' });
   paused = false; newRace(true);
   el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true;
@@ -1558,20 +1556,17 @@ function mpReturnLobby() {
 }
 function mpTick(dt) {
   MP.pT = (MP.pT || 0) + dt; if (MP.pT < 0.1) return; MP.pT = 0;
-  if (!R || !R.player || !MP.room) return;
+  if (!R || !R.player || !MP.code || !window.GPFB) return;
   const p = R.player;
-  MP.room.presence({ uid: MP.uid, name: mpLabel(), team: cfg.team | 0, x: Math.round(p.x), y: Math.round(p.y), h: Math.round(p.h * 1000) / 1000, race: 1 }).catch(() => { });
+  window.GPFB.live(MP.code, MP.uid, { name: mpLabel(), team: cfg.team | 0, x: Math.round(p.x), y: Math.round(p.y), h: Math.round(p.h * 1000) / 1000, race: 1 }).catch(() => { });
 }
 function mpDrawGhosts(z) {
-  if (!MP.room) return;
-  for (const p of MP.room.peers()) {
-    if (p.isMe) continue;
-    const pr = p.presence || {};
-    if (pr.race !== 1 || typeof pr.x !== 'number') continue;
-    ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.h || 0); ctx.scale(1 / z, 1 / z);
-    ctx.globalAlpha = 0.9; ctx.drawImage(sprites[(pr.team | 0) & 7] || sprites[0], -20, -14, 40, 28); ctx.globalAlpha = 1;
+  for (const p of MP.peers) {
+    if (p.uid === MP.uid || p.race !== 1 || typeof p.x !== 'number') continue;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.h || 0); ctx.scale(1 / z, 1 / z);
+    ctx.globalAlpha = 0.9; ctx.drawImage(sprites[(p.team | 0) & 7] || sprites[0], -20, -14, 40, 28); ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(pr.name || '', 0, -22); ctx.restore();
+    ctx.fillText(p.name || '', 0, -22); ctx.restore();
   }
 }
 $('#mpBack').addEventListener('click', showHome);
@@ -1583,7 +1578,7 @@ $('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') enterRoom
 $('#lbLeave').addEventListener('click', () => { leaveRoom(); showMP(); });
 $('#lbStart').addEventListener('click', () => { if (MP.isHost) updateRoom({ status: 'racing', raceId: Date.now(), startAt: Date.now() + 3500 }); });
 $('#lbBans').addEventListener('click', () => { $('#banList').hidden = !$('#banList').hidden; renderBans(); });
-window.addEventListener('pagehide', () => { if (MP.isHost && MP.code && MP.db) MP.db.doc('rooms/' + MP.code).delete().catch(() => { }); });
+window.addEventListener('pagehide', () => { if (MP.isHost && MP.code && window.GPFB) window.GPFB.roomDelete(MP.code).catch(() => { }); });
 
 function boot() {
   loadMap(cfg.map);
@@ -1599,4 +1594,55 @@ if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.f
 })();
 </script>
 
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getDatabase, ref, set, update, remove, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAFw_zZjjcAE7pTgPH6a1of0zM6I0mxJTQ",
+  authDomain: "grand-prix2d.firebaseapp.com",
+  databaseURL: "https://grand-prix2d-default-rtdb.firebaseio.com",
+  projectId: "grand-prix2d",
+  storageBucket: "grand-prix2d.firebasestorage.app",
+  messagingSenderId: "1090583362631",
+  appId: "1:1090583362631:web:5258ce095465a7723dc562",
+  measurementId: "G-JBS6QY5E80"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const fs = getFirestore(app);
+const rtdb = getDatabase(app);
+const uidP = signInAnonymously(auth).then(c => c.user.uid);
+
+window.GPFB = {
+  ready: () => uidP,
+  rooms: cb => onSnapshot(collection(fs, "rooms"), s => cb(s.docs.map(d => ({ id: d.id, data: () => d.data() })))),
+  roomGet: async code => { const s = await getDoc(doc(fs, "rooms", code)); return s.exists() ? s.data() : null; },
+  roomSet: (code, data) => setDoc(doc(fs, "rooms", code), data),
+  roomUpdate: (code, patch) => updateDoc(doc(fs, "rooms", code), patch),
+  roomDelete: code => deleteDoc(doc(fs, "rooms", code)),
+  roomWatch: (code, cb) => onSnapshot(doc(fs, "rooms", code), s => cb(s.exists(), s.exists() ? s.data() : null)),
+  join: async (code, uid, info) => {
+    const r = ref(rtdb, "rt/" + code + "/" + uid);
+    onDisconnect(r).remove();
+    await set(r, Object.assign({ uid }, info));
+    return () => remove(r).catch(() => { });
+  },
+  live: (code, uid, info) => update(ref(rtdb, "rt/" + code + "/" + uid), info),
+  liveWatch: (code, cb) => onValue(ref(rtdb, "rt/" + code), s => { const v = s.val() || {}; cb(Object.values(v)); })
+};
+
+uidP.then(uid => {
+  const pingEl = document.getElementById("ping");
+  setInterval(() => {
+    const t = Date.now();
+    set(ref(rtdb, "_ping/" + uid), t)
+      .then(() => { pingEl.textContent = "Ping: " + (Date.now() - t) + " ms"; })
+      .catch(() => { pingEl.textContent = "Ping: —"; });
+  }, 2000);
+}).catch(() => { });
+</script>
 </body></html>
