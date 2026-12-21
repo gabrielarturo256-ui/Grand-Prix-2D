@@ -77,9 +77,9 @@ body.touch .keys{display:none}
 #touch{position:absolute;inset:0;pointer-events:none;display:none}
 body.touch #touch{display:block}
 .tb{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;
-  background:rgba(14,16,20,.55);border:2px solid rgba(236,239,243,.35);color:var(--paper);border-radius:50%;
+  background:rgba(14,16,20,.55);border:2px solid rgba(236,239,243,.35);color:var(--paper);border-radius:50%;opacity:.7;transition:opacity .15s,transform .08s;
   font:italic 800 17px var(--display);letter-spacing:.04em;text-transform:uppercase;-webkit-tap-highlight-color:transparent}
-.tb.on{background:rgba(236,239,243,.35);border-color:var(--paper)}
+.tb.on{background:rgba(236,239,243,.35);border-color:var(--paper);opacity:1;transform:scale(.94)}
 .tb.big{width:84px;height:84px}
 .tb.sm{width:56px;height:56px;font-size:14px}
 .tb i{display:block;width:0;height:0;border:14px solid transparent}
@@ -122,6 +122,38 @@ body.touch #touch{display:block}
 .srow{display:grid;grid-template-columns:76px 1fr 48px;gap:12px;align-items:center;font:600 14px var(--body)}
 .srow output{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px}
+.rlist{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#0f1216;border:1px solid var(--line);font:600 14px var(--body)}
+.rrow button{padding:5px 10px}
+.rrow button:disabled{opacity:.4}
+.joinrow{display:flex;gap:8px}
+.tin{font:600 16px var(--body);padding:8px 10px;background:#0f1216;color:var(--paper);border:1px solid var(--line);flex:1;min-width:0}
+.tip{color:var(--mute);font-size:13px;margin:0}
+.srowX{display:flex;gap:10px;align-items:center}
+#hostBox{display:flex;flex-direction:column;gap:16px}
+#hostBox .group{display:flex;flex-direction:column;gap:8px}
+#hostBox .gl{margin:0}
+#hostBox .btns{margin-top:4px}
+#lbS .btns{margin-top:6px}
+#banList{margin-top:2px}
+.lbcard{width:min(780px,100%)}
+.lbtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.lbbody{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.lbcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+.lbstart{justify-content:center}
+@media (max-width:640px){.lbbody{grid-template-columns:1fr}}
+@keyframes gpFade{from{opacity:0}to{opacity:1}}
+@keyframes gpPop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.screen:not([hidden]){animation:gpFade .25s ease both}
+.screen:not([hidden]) > .card,.screen:not([hidden]) > .panel{animation:gpPop .38s cubic-bezier(.2,.8,.2,1) both}
+.btn,.go,.chip,.sw,.rrow button{transition:transform .15s ease,background-color .15s ease,border-color .15s ease,box-shadow .15s ease,filter .15s ease}
+.btn:hover:not(:disabled),.go:hover:not(:disabled),.chip:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.35);filter:brightness(1.12)}
+.sw:hover{transform:scale(1.08)}
+.btn:active:not(:disabled),.go:active:not(:disabled),.chip:active:not(:disabled),.sw:active{transform:translateY(1px) scale(.98)}
+.btn:focus-visible,.go:focus-visible,.chip:focus-visible,.sw:focus-visible,.tin:focus{outline:2px solid var(--signal);outline-offset:2px}
+.rrow{transition:border-color .15s ease,background-color .15s ease}
+.rrow:hover{border-color:rgba(236,239,243,.35);background:#141820}
+@media (prefers-reduced-motion:reduce){.screen:not([hidden]),.screen:not([hidden]) > .card,.screen:not([hidden]) > .panel{animation:none}*{transition:none!important}}
 @media (prefers-reduced-motion:reduce){ *{scroll-behavior:auto} }
 </style>
 
@@ -138,9 +170,74 @@ input[type=range]{width:100%;accent-color:var(--signal);margin:0;min-height:28px
     <button class="tb sm" id="bP" aria-label="Pausa">II</button>
   </div>
 
+  <section class="screen center" id="nameS" hidden>
+    <div class="card">
+      <h2>¿Cómo te llamas?</h2>
+      <input id="nameIn" maxlength="16" placeholder="Tu nombre" autocomplete="off" style="font:600 18px var(--body);padding:10px 12px;background:#0f1216;color:var(--paper);border:1px solid var(--line)">
+      <div class="btns"><button class="btn main" id="nameOk">Entrar</button></div>
+    </div>
+  </section>
+  <section class="screen center" id="home" hidden>
+    <div class="card">
+      <p class="eyebrow">Gran Premio Perla</p>
+      <h2 id="hello"></h2>
+      <div class="btns" style="flex-direction:column">
+        <button class="btn main" id="hSingle">Un jugador</button>
+        <button class="btn" id="hMulti">Multijugador</button>
+        <button class="btn" id="hName">Cambiar nombre</button>
+      </div>
+      <p class="best" id="hMsg"></p>
+    </div>
+  </section>
+  <section class="screen center" id="mpS" hidden>
+    <div class="card">
+      <p class="eyebrow">Multijugador</p>
+      <h2>Salas abiertas</h2>
+      <p class="tip">Cualquiera puede crear una sala. Si el anfitrión sale, la sala se cierra.</p>
+      <div id="roomList" class="rlist"></div>
+      <div class="joinrow"><input id="codeIn" class="tin" maxlength="5" placeholder="Código" autocomplete="off"><button class="btn" id="joinBtn">Unirse</button></div>
+      <div class="btns"><button class="btn main" id="mpCreate">Crear sala</button><button class="btn" id="mpBack">‹ Inicio</button></div>
+      <p class="best" id="mpMsg"></p>
+    </div>
+  </section>
+  <section class="screen center" id="crS" hidden>
+    <div class="card">
+      <h2>Nueva sala</h2>
+      <div class="srowX"><span class="gl">Nombre</span><input id="crName" class="tin" maxlength="24" autocomplete="off"></div>
+      <div class="group"><div class="gl">Circuito</div><div class="chips" id="c-map"></div></div>
+      <div class="group"><div class="gl">Vueltas</div><div class="chips" id="c-laps"></div></div>
+      <div class="group"><div class="gl">Jugadores máximos</div><div class="chips" id="c-max"></div></div>
+      <div class="btns"><button class="btn main" id="crOk">Crear</button><button class="btn" id="crCancel">Cancelar</button></div>
+    </div>
+  </section>
+  <section class="screen center" id="lbS" hidden>
+    <div class="card lbcard">
+      <div class="lbtop">
+        <div><p class="eyebrow" id="lbCode"></p><h2 id="lbName"></h2></div>
+        <button class="btn" id="lbLeave">Salir de la sala</button>
+      </div>
+      <div class="lbbody">
+        <div class="lbcol">
+          <div class="gl">Pilotos <b id="lbCount"></b></div>
+          <div id="lbPlayers" class="rlist"></div>
+          <p class="best" id="lbMsg"></p>
+        </div>
+        <div class="lbcol" id="hostBox" hidden>
+          <div class="gl">Opciones de sala</div>
+          <div class="group"><div class="gl">Circuito</div><div class="chips" id="l-map"></div></div>
+          <div class="group"><div class="gl">Vueltas</div><div class="chips" id="l-laps"></div></div>
+          <div class="group"><div class="gl">Bots (apagados por defecto)</div><div class="chips" id="l-bots"></div></div>
+          <div class="btns"><button class="btn" id="lbBans">Baneados</button></div>
+          <div id="banList" class="rlist" hidden></div>
+        </div>
+      </div>
+      <div class="btns lbstart"><button class="btn main" id="lbStart">Iniciar carrera</button></div>
+    </div>
+  </section>
   <section class="screen menu" id="menu" hidden>
     <div class="panel">
       <div class="kerb"></div>
+      <button class="btn" id="hBack" style="align-self:flex-start">‹ Inicio</button>
       <p class="eyebrow" id="circuitInfo">Autódromo del Pacífico</p>
       <h1>Gran Premio <span>Perla</span></h1>
       <div class="group"><div class="gl">Circuito</div><div class="chips" id="g-map"></div></div>
@@ -547,12 +644,13 @@ function placeCar(c, sOff, lat) {
   c.px = c.x; c.py = c.y; c.ph = c.h;
 }
 function newRace(demo) {
-  const n = (cfg.mode === 'tt' && !demo) ? 1 : 8;
+  const mpBots = (MP.inRace && MP.doc) ? Math.max(0, Math.min(MP.doc.bots | 0, (MP.doc.max | 0) - 1)) : 7;
+  const n = demo ? 8 : (cfg.mode === 'tt' ? 1 : 1 + mpBots);
   const cars = [], aiTeams = []; for (let i = 0; i < 8; i++) if (demo || i !== cfg.team) aiTeams.push(i);
   const base = demo ? 0.97 : DIFF[cfg.diff];
   const ai = []; const pr = rng(Date.now() & 0xffff);
-  for (let j = 0; j < 8; j++) { if (!demo && j >= 7) break; const c = makeCar(aiTeams[j], CODES[aiTeams[j]], false); c.skill = base + 0.03 - j * 0.0095 + (pr() - .5) * .01; ai.push(c); }
-  const pSlot = demo ? -1 : (cfg.mode === 'tt' ? 0 : 5);
+  for (let j = 0; j < 8; j++) { if (!demo && j >= n - 1) break; const c = makeCar(aiTeams[j], CODES[aiTeams[j]], false); c.skill = base + 0.03 - j * 0.0095 + (pr() - .5) * .01; ai.push(c); }
+  const pSlot = demo ? -1 : (cfg.mode === 'tt' ? 0 : Math.min(5, n - 1));
   let player = null, ai_i = 0;
   for (let k = 0; k < n; k++) {
     let c;
@@ -838,7 +936,7 @@ function initAudio() {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = AC.createGain(); master.gain.value = muted ? 0 : 0.4 * S.vol; master.connect(AC.destination);
     const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain();
-    o1.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 1.1; g.gain.value = 0;
+    o1.type = 'sawtooth'; o2.type = 'triangle'; lp.type = 'lowpass'; lp.frequency.value = 350; lp.Q.value = 0.5; g.gain.value = 0;
     o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master); o1.start(); o2.start(); eng = { o1, o2, lp, g };
     const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ns = AC.createBufferSource(); ns.buffer = buf; ns.loop = true;
@@ -848,7 +946,7 @@ function initAudio() {
 }
 function beep(f, d, v) {
   if (!AC || muted) return; try {
-    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'square'; o.frequency.value = f;
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'sine'; o.frequency.value = f;
     g.gain.setValueAtTime(Math.max(0.0001, v * S.fx), t); g.gain.exponentialRampToValueAtTime(0.00005, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
   } catch (e) { }
 }
@@ -862,9 +960,9 @@ function audioUpdate(c, active) {
   if (!AC || !eng) return; const t = AC.currentTime;
   if (!active || !c) { eng.g.gain.setTargetAtTime(0, t, .05); nz.ng.gain.setTargetAtTime(0, t, .05); return; }
   const rf = clamp((c.rpm - 5000) / 8000, 0, 1), f = c.rpm / 60 * 2;
-  eng.o1.frequency.setTargetAtTime(f, t, .03); eng.o2.frequency.setTargetAtTime(f * .5, t, .03);
-  eng.lp.frequency.setTargetAtTime(500 + 2600 * (0.35 * rf + 0.65 * (c.thr > 0 ? 1 : .3)), t, .05);
-  eng.g.gain.setTargetAtTime(((R.demo ? 0.03 : 0.1) + (R.demo ? 0.03 : 0.12) * (c.thr > 0 ? 1 : .35)) * S.eng, t, .06);
+  eng.o1.frequency.setTargetAtTime(f, t, .1); eng.o2.frequency.setTargetAtTime(f * .5, t, .1);
+  eng.lp.frequency.setTargetAtTime(280 + 800 * (0.35 * rf + 0.65 * (c.thr > 0 ? 1 : .3)), t, .12);
+  eng.g.gain.setTargetAtTime(((R.demo ? 0.03 : 0.1) + (R.demo ? 0.03 : 0.12) * (c.thr > 0 ? 1 : .35)) * 0.6 * S.eng, t, .15);
   const sl = (c.surf === 0 ? clamp((c.slip - 40) / 60, 0, 1) : 0) + (c.surf === 2 ? 0.5 * clamp(c.vf / 200, 0, 1) : 0);
   nz.ng.gain.setTargetAtTime(R.demo ? 0 : sl * 0.18 * S.fx, t, .05);
 }
@@ -877,7 +975,7 @@ const K = {}, T = { left: 0, right: 0, thr: 0, brk: 0, boost: 0 }, GP = { on: fa
 let paused = false, showFps = false;
 if (isTouch) document.body.classList.add('touch');
 
-let brkS = 0;
+let brkS = 0, steerS = 0, thrS = 0, inT = 0;
 function readInput() {
   let st = ((K.ArrowRight || K.KeyD || T.right) ? 1 : 0) - ((K.ArrowLeft || K.KeyA || T.left) ? 1 : 0);
   let th = (K.ArrowUp || K.KeyW || T.thr) ? 1 : 0, br = (K.ArrowDown || K.KeyS || K.Space || T.brk) ? 1 : 0;
@@ -899,11 +997,15 @@ function readInput() {
   // freno progresivo: muerde suave y va subiendo mientras lo mantienes (máx. 80%)
   const nowT = performance.now(), bdt = Math.min(0.05, (nowT - (readInput.t || nowT)) / 1000); readInput.t = nowT;
   if (br > 0) { const cap = 0.8 * br; brkS = brkS === 0 ? 0.25 * br : Math.min(cap, brkS + bdt * 0.6); br = Math.min(br, brkS); } else brkS = 0;
-  inp.steer = st; inp.thr = th; inp.brk = br; inp.boost = bo;
+  // dirección y acelerador suaves: el giro y el gas se van acercando al valor, sin saltos (táctil y teclado)
+  const nowS = performance.now(), dS = Math.min(0.05, (nowS - (inT || nowS)) / 1000); inT = nowS;
+  steerS += (st - steerS) * Math.min(1, dS * 8); thrS += (th - thrS) * Math.min(1, dS * 6);
+  inp.steer = Math.abs(steerS) < 0.002 ? 0 : steerS; inp.thr = thrS; inp.brk = br; inp.boost = bo;
 }
 
 window.addEventListener('keydown', e => {
-  if (sEl.hidden && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && !(e.target && e.target.tagName === 'BUTTON' && e.code === 'Space')) e.preventDefault();
+  if (sEl.hidden && !(e.target && e.target.tagName === 'INPUT') && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && !(e.target && e.target.tagName === 'BUTTON' && e.code === 'Space')) e.preventDefault();
+  if (e.target && e.target.tagName === 'INPUT') return;
   initAudio();
   if (!sEl.hidden) { if (e.code === 'Escape' || e.code === 'KeyP') closeSettings(); return; }
   if (e.repeat) { K[e.code] = true; return; }
@@ -958,8 +1060,8 @@ function refreshMenu() {
   $('#bestLine').innerHTML = bestRecord != null ? 'Tu mejor vuelta <b>' + fmt(bestRecord) + '</b>' : 'Aún no hay vueltas registradas.';
   try { localStorage.setItem('perla-cfg', JSON.stringify(cfg)); } catch (e) { }
 }
-function showScreen(name) { el.menu.hidden = name !== 'menu'; el.pause.hidden = name !== 'pause'; el.results.hidden = name !== 'results'; $('#touch').hidden = name === 'menu' || name === 'results'; }
-function toMenu() { paused = false; showScreen('menu'); newRace(true); refreshMenu(); }
+function showScreen(name) { ['#home','#nameS','#mpS','#crS','#lbS'].forEach(s => $(s).hidden = true); el.menu.hidden = name !== 'menu'; el.pause.hidden = name !== 'pause'; el.results.hidden = name !== 'results'; $('#touch').hidden = name === 'menu' || name === 'results'; }
+function toMenu() { if (MP.inRace) { mpReturnLobby(); return; } paused = false; showScreen('menu'); newRace(true); refreshMenu(); }
 function startFromMenu() { initAudio(); startRace(); }
 function startRace() {
   paused = false; showScreen(null); newRace(false); toast('', '#fff', 0); acc = 0;
@@ -1039,6 +1141,7 @@ function draw(alpha, dt) {
   ctx.setTransform(z * cA, z * sA, -z * sA, z * cA, CW / 2 - z * (cA * camx - sA * camy), CH / 2 - z * (sA * camx + cA * camy));
   const rad = Math.hypot(hw, hh) + 4, qx0 = Math.max(0, camx - rad), qy0 = Math.max(0, camy - rad), qx1 = Math.min(WW, camx + rad), qy1 = Math.min(WH, camy + rad);
   if (qx1 > qx0 && qy1 > qy0) ctx.drawImage(tcv, qx0 * TS, qy0 * TS, (qx1 - qx0) * TS, (qy1 - qy0) * TS, qx0, qy0, qx1 - qx0, qy1 - qy0);
+  if (MP.inRace) mpDrawGhosts(z);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // humo y polvo
   for (let i = 0; i < PN; i++) {
@@ -1191,6 +1294,7 @@ function frame(ts) {
     if (steps >= 12) acc = 0;
     if (R && R.state === 'demo') R.focus = R.order[0];
     if (R) { fxCars(dt); if (toastQ.t > 0) toastQ.t -= dt; }
+    if (MP.inRace) mpTick(dt);
   }
   if (R) {
     draw(active ? acc / DT : 1, Math.min(dt, 0.05));
@@ -1239,11 +1343,254 @@ function loadMap(i) {
 /* ============================================================
    Arranque
    ============================================================ */
+function nameGet() { try { return (localStorage.getItem('perla-name') || '').trim(); } catch (e) { return ''; } }
+function showHome() {
+  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true; $('#nameS').hidden = true;
+  ['#mpS','#crS','#lbS'].forEach(s => $(s).hidden = true);
+  $('#home').hidden = false; const n = nameGet(); $('#hello').textContent = n ? 'Hola, ' + n : 'Hola'; $('#hMsg').textContent = '';
+  setTimeout(() => $('#hSingle').focus(), 0);
+}
+function showName() {
+  el.menu.hidden = true; $('#home').hidden = true; $('#nameS').hidden = false; $('#nameIn').value = nameGet();
+  setTimeout(() => $('#nameIn').focus(), 0);
+}
+function saveName() {
+  const v = $('#nameIn').value.trim().slice(0, 16); if (!v) { $('#nameIn').focus(); return; }
+  try { localStorage.setItem('perla-name', v); } catch (e) { }
+  showHome();
+}
+$('#nameOk').addEventListener('click', saveName);
+$('#nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') saveName(); });
+$('#hSingle').addEventListener('click', () => { initAudio(); toMenu(); });
+$('#hMulti').addEventListener('click', showMP);
+$('#hName').addEventListener('click', showName);
+$('#hBack').addEventListener('click', showHome);
+
+/* ============================================================
+   Multijugador: salas, lobby, permisos de anfitrión y carrera en vivo
+   db: rooms/<código>  ·  room: presencia por sala (posiciones)
+   ============================================================ */
+const MP = { lobby: null, db: null, user: null, uid: null, inited: false, code: null, room: null, doc: null, isHost: false,
+  unsubDoc: null, unsubPeers: null, unsubList: null, hbIv: null, kickSeen: 0, startedFor: null, inRace: false, map: null, pT: 0 };
+const MPCHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+let crMap = 0, crLaps = 3, crMax = 8;
+function mpLabel() { return nameGet() || 'Jugador'; }
+async function mpInit() {
+  if (MP.inited) return true;
+  try {
+    const cl = window.claude; if (!cl) return false;
+    MP.lobby = await cl.use('room'); MP.db = await cl.use('db'); MP.user = await cl.use('user');
+    if (MP.user) MP.uid = await MP.user.id();
+    MP.inited = !!(MP.lobby && MP.db && MP.uid);
+  } catch (e) { MP.inited = false; }
+  return MP.inited;
+}
+function mpShow(id) {
+  ['#home', '#nameS', '#mpS', '#crS', '#lbS'].forEach(s => $(s).hidden = s !== id);
+  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true;
+}
+function updateRoom(patch) { if (MP.code && MP.db) MP.db.doc('rooms/' + MP.code).update(patch).catch(() => { }); }
+
+function showMP() {
+  mpShow('#mpS'); $('#mpMsg').textContent = 'Conectando…';
+  mpInit().then(ok => {
+    if (!ok) { $('#mpMsg').textContent = 'Multijugador no disponible en esta vista. Abre la página con tu cuenta.'; return; }
+    $('#mpMsg').textContent = '';
+    if (!MP.unsubList) MP.unsubList = MP.db.collection('rooms').onSnapshot(snap => renderRooms(snap.docs), () => { $('#mpMsg').textContent = 'Error al cargar salas.'; });
+  });
+}
+function renderRooms(docs) {
+  const list = $('#roomList'); list.innerHTML = ''; const now = Date.now(); let n = 0;
+  docs.forEach(d => {
+    const id = d.id || (d.ref && d.ref.id), data = d.data && d.data(); if (!data || !id) return;
+    if (data.hb && now - data.hb > 20000) { MP.db.doc('rooms/' + id).delete().catch(() => { }); return; }
+    n++;
+    const row = document.createElement('div'); row.className = 'rrow';
+    const info = document.createElement('span');
+    info.textContent = data.name + '  ·  ' + (data.count || 1) + '/' + data.max + '  ·  ' + (data.status === 'racing' ? 'En carrera' : 'Lobby') + '  ·  ' + id;
+    const b = document.createElement('button'); b.className = 'btn';
+    b.textContent = data.status === 'racing' ? 'Ocupada' : 'Unirse'; b.disabled = data.status === 'racing';
+    b.addEventListener('click', () => enterRoom(id));
+    row.append(info, b); list.appendChild(row);
+  });
+  if (!n) { const p = document.createElement('p'); p.className = 'tip'; p.textContent = 'No hay salas abiertas. Crea una o únete con código.'; list.appendChild(p); }
+}
+function drawCreateChips() {
+  chips('#c-map', MAPS.map((m, i) => [i, m.n]), crMap, v => { crMap = v; drawCreateChips(); });
+  chips('#c-laps', [[3, '3'], [5, '5'], [8, '8']], crLaps, v => { crLaps = v; drawCreateChips(); });
+  chips('#c-max', [[2, '2'], [4, '4'], [8, '8']], crMax, v => { crMax = v; drawCreateChips(); });
+}
+async function createRoom() {
+  if (!(await mpInit())) { mpShow('#mpS'); $('#mpMsg').textContent = 'Multijugador no disponible en esta vista.'; return; }
+  const name = ($('#crName').value.trim().slice(0, 24)) || ('Sala de ' + mpLabel());
+  let code = ''; for (let i = 0; i < 5; i++) code += MPCHARS[Math.floor(Math.random() * MPCHARS.length)];
+  const data = { name, code, hostId: MP.uid, hostName: mpLabel(), map: crMap, laps: crLaps, max: crMax, count: 1, status: 'lobby',
+    hb: Date.now(), banned: {}, kick: { uid: '', n: 0, ban: false }, raceId: 0, startAt: 0, bots: 0 };
+  try { await MP.db.doc('rooms/' + code).set(data); }
+  catch (e) { mpShow('#mpS'); $('#mpMsg').textContent = 'No se pudo crear la sala (revisa tu acceso de escritura).'; return; }
+  enterRoom(code);
+}
+async function enterRoom(code) {
+  mpShow('#mpS'); $('#mpMsg').textContent = 'Entrando…';
+  if (!(await mpInit())) { $('#mpMsg').textContent = 'Multijugador no disponible en esta vista.'; return; }
+  code = String(code || '').trim().toLowerCase();
+  const ref = MP.db.doc('rooms/' + code); let s;
+  try { s = await ref.get(); } catch (e) { $('#mpMsg').textContent = 'No se pudo leer la sala.'; return; }
+  if (!s.exists) { $('#mpMsg').textContent = 'Sala no encontrada.'; return; }
+  const d = s.data();
+  if (d.banned && d.banned[MP.uid]) { $('#mpMsg').textContent = 'Estás baneado de esa sala.'; return; }
+  if (d.status === 'racing') { $('#mpMsg').textContent = 'Esa carrera ya empezó.'; return; }
+  if (d.hb && Date.now() - d.hb > 20000) { ref.delete().catch(() => { }); $('#mpMsg').textContent = 'Esa sala ya se cerró.'; return; }
+  leaveRoom();
+  let room;
+  try { room = await MP.lobby.join(code); }
+  catch (e) { $('#mpMsg').textContent = 'No se pudo entrar a la sala: ' + ((e && (e.message || e.code)) || 'error desconocido'); return; }
+  if (room.peers().length > d.max) { room.leave().catch(() => { }); $('#mpMsg').textContent = 'La sala está llena.'; return; }
+  MP.room = room; MP.code = code; MP.doc = d; MP.isHost = d.hostId === MP.uid;
+  MP.kickSeen = (d.kick && d.kick.n) || 0; MP.map = d.map; MP.startedFor = null; MP.inRace = false;
+  room.presence({ uid: MP.uid, name: mpLabel(), team: cfg.team | 0, x: 0, y: 0, h: 0, race: 0 }).catch(() => { });
+  MP.unsubDoc = ref.onSnapshot(sn => onRoomDoc(sn));
+  MP.unsubPeers = room.onPeers(() => renderLobby());
+  if (MP.isHost) MP.hbIv = setInterval(() => { if (MP.code && MP.db) MP.db.doc('rooms/' + MP.code).update({ hb: Date.now(), count: MP.room ? MP.room.peers().length : 1 }).catch(() => { }); }, 5000);
+  showLobby();
+}
+function leaveRoom() {
+  if (MP.isHost && MP.code && MP.db) MP.db.doc('rooms/' + MP.code).delete().catch(() => { });
+  if (MP.unsubDoc) { MP.unsubDoc(); MP.unsubDoc = null; }
+  if (MP.unsubPeers) { MP.unsubPeers(); MP.unsubPeers = null; }
+  if (MP.hbIv) { clearInterval(MP.hbIv); MP.hbIv = null; }
+  if (MP.room) { MP.room.leave().catch(() => { }); }
+  MP.room = null; MP.code = null; MP.doc = null; MP.isHost = false; MP.inRace = false; MP.startedFor = null; MP.map = null; MP.kickSeen = 0;
+}
+function closedRoom(msg) { leaveRoom(); showMP(); $('#mpMsg').textContent = msg; }
+function showLobby() {
+  mpShow('#lbS');
+  $('#lbCode').textContent = 'Código ' + MP.code.toUpperCase() + (MP.isHost ? '  ·  eres el anfitrión' : '');
+  $('#lbName').textContent = MP.doc ? MP.doc.name : '';
+  $('#hostBox').hidden = !MP.isHost;
+  $('#lbMsg').textContent = MP.isHost ? '' : 'Esperando a que el anfitrión inicie la carrera.';
+  if (MP.isHost) drawHostChips();
+  renderLobby();
+}
+function drawHostChips() {
+  chips('#l-map', MAPS.map((m, i) => [i, m.n]), MP.doc ? MP.doc.map : 0, v => updateRoom({ map: v }));
+  chips('#l-laps', [[3, '3'], [5, '5'], [8, '8'], [12, '12']], MP.doc ? MP.doc.laps : 3, v => updateRoom({ laps: v }));
+  chips('#l-bots', [[0, 'Sin bots'], [2, '2'], [4, '4'], [7, '7']], MP.doc ? (MP.doc.bots | 0) : 0, v => updateRoom({ bots: v }));
+}
+function renderLobby() {
+  if (!MP.room || !MP.code) return;
+  const peers = MP.room.peers();
+  $('#lbCount').textContent = peers.length + '/' + (MP.doc ? MP.doc.max : '?');
+  const list = $('#lbPlayers'); list.innerHTML = '';
+  peers.forEach(p => {
+    const pr = p.presence || {};
+    const row = document.createElement('div'); row.className = 'rrow';
+    const name = document.createElement('span');
+    name.textContent = (pr.name || 'Jugador') + (MP.doc && pr.uid === MP.doc.hostId ? '  · anfitrión' : '') + (p.isMe ? '  (tú)' : '');
+    row.appendChild(name);
+    if (MP.isHost && !p.isMe && pr.uid) {
+      const k = document.createElement('button'); k.className = 'btn'; k.textContent = 'Expulsar';
+      k.addEventListener('click', () => hostAct(pr.uid, pr.name, false));
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Banear';
+      b.addEventListener('click', () => hostAct(pr.uid, pr.name, true));
+      row.append(k, b);
+    }
+    list.appendChild(row);
+  });
+  $('#lbStart').disabled = !MP.isHost;
+  renderBans();
+}
+function hostAct(uid, name, ban) {
+  if (!MP.isHost || !MP.code) return;
+  const banned = Object.assign({}, (MP.doc && MP.doc.banned) || {});
+  if (ban) banned[uid] = name || 'Jugador';
+  updateRoom({ banned, kick: { uid, n: Date.now(), ban: !!ban } });
+}
+function renderBans() {
+  const box = $('#banList'), lb = $('#lbBans');
+  if (!MP.isHost) { lb.hidden = true; box.hidden = true; return; }
+  lb.hidden = false; box.innerHTML = '';
+  const b = (MP.doc && MP.doc.banned) || {}, ids = Object.keys(b);
+  if (!ids.length) { const p = document.createElement('p'); p.className = 'tip'; p.textContent = 'Nadie baneado.'; box.appendChild(p); }
+  ids.forEach(id => {
+    const row = document.createElement('div'); row.className = 'rrow';
+    const t = document.createElement('span'); t.textContent = b[id];
+    const u = document.createElement('button'); u.className = 'btn'; u.textContent = 'Desbanear';
+    u.addEventListener('click', () => { const nb = Object.assign({}, b); delete nb[id]; updateRoom({ banned: nb }); });
+    row.append(t, u); box.appendChild(row);
+  });
+}
+function onRoomDoc(sn) {
+  if (!MP.code) return;
+  if (!sn.exists) { if (!MP.isHost) closedRoom('El anfitrión salió, la sala se cerró.'); return; }
+  const d = sn.data(); MP.doc = d;
+  if (!MP.isHost && d.hb && Date.now() - d.hb > 20000) { MP.db.doc('rooms/' + MP.code).delete().catch(() => { }); closedRoom('La sala se cerró: el anfitrión dejó de responder.'); return; }
+  if (d.kick && d.kick.uid === MP.uid && d.kick.n !== MP.kickSeen) {
+    MP.kickSeen = d.kick.n;
+    const msg = d.kick.ban ? 'Fuiste baneado de la sala.' : 'Fuiste expulsado de la sala.';
+    leaveRoom(); showMP(); $('#mpMsg').textContent = msg; return;
+  }
+  if (d.map !== undefined && d.map !== MP.map) { MP.map = d.map; cfg.map = d.map; if (!MP.inRace) loadMap(d.map); }
+  if (d.laps) cfg.laps = d.laps;
+  if (d.status === 'racing' && d.raceId && MP.startedFor !== d.raceId) {
+    MP.startedFor = d.raceId;
+    const wait = Math.max(0, (d.startAt || Date.now()) - Date.now());
+    toast('CARRERA EN ' + Math.max(1, Math.ceil(wait / 1000)), '#ffc23d', 1);
+    setTimeout(() => { if (MP.code && MP.doc && MP.doc.status === 'racing') mpBeginRace(); }, wait);
+  }
+  if (!MP.inRace && !$('#lbS').hidden) { renderLobby(); if (MP.isHost) drawHostChips(); }
+}
+function mpBeginRace() {
+  if (!MP.code || !MP.doc) return;
+  MP.inRace = true;
+  if (MP.room) MP.room.presence({ uid: MP.uid, name: mpLabel(), team: cfg.team | 0, race: 1 }).catch(() => { });
+  cfg.mode = 'race'; cfg.laps = MP.doc.laps || 3; cfg.map = MP.doc.map | 0;
+  if (MAP !== MAPS[cfg.map]) loadMap(cfg.map);
+  startRace();
+}
+function mpReturnLobby() {
+  MP.inRace = false;
+  if (MP.room) MP.room.presence({ race: 0 }).catch(() => { });
+  if (MP.isHost) updateRoom({ status: 'lobby' });
+  paused = false; newRace(true);
+  el.menu.hidden = true; el.pause.hidden = true; el.results.hidden = true; $('#touch').hidden = true;
+  showLobby();
+}
+function mpTick(dt) {
+  MP.pT = (MP.pT || 0) + dt; if (MP.pT < 0.1) return; MP.pT = 0;
+  if (!R || !R.player || !MP.room) return;
+  const p = R.player;
+  MP.room.presence({ uid: MP.uid, name: mpLabel(), team: cfg.team | 0, x: Math.round(p.x), y: Math.round(p.y), h: Math.round(p.h * 1000) / 1000, race: 1 }).catch(() => { });
+}
+function mpDrawGhosts(z) {
+  if (!MP.room) return;
+  for (const p of MP.room.peers()) {
+    if (p.isMe) continue;
+    const pr = p.presence || {};
+    if (pr.race !== 1 || typeof pr.x !== 'number') continue;
+    ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.h || 0); ctx.scale(1 / z, 1 / z);
+    ctx.globalAlpha = 0.9; ctx.drawImage(sprites[(pr.team | 0) & 7] || sprites[0], -20, -14, 40, 28); ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(pr.name || '', 0, -22); ctx.restore();
+  }
+}
+$('#mpBack').addEventListener('click', showHome);
+$('#mpCreate').addEventListener('click', () => { mpShow('#crS'); $('#crName').value = ''; drawCreateChips(); });
+$('#crCancel').addEventListener('click', showMP);
+$('#crOk').addEventListener('click', createRoom);
+$('#joinBtn').addEventListener('click', () => { const c = $('#codeIn').value.trim(); if (!c) { $('#mpMsg').textContent = 'Escribe el código de la sala.'; $('#codeIn').focus(); return; } enterRoom(c); });
+$('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') enterRoom($('#codeIn').value); });
+$('#lbLeave').addEventListener('click', () => { leaveRoom(); showMP(); });
+$('#lbStart').addEventListener('click', () => { if (MP.isHost) updateRoom({ status: 'racing', raceId: Date.now(), startAt: Date.now() + 3500 }); });
+$('#lbBans').addEventListener('click', () => { $('#banList').hidden = !$('#banList').hidden; renderBans(); });
+window.addEventListener('pagehide', () => { if (MP.isHost && MP.code && MP.db) MP.db.doc('rooms/' + MP.code).delete().catch(() => { }); });
+
 function boot() {
   loadMap(cfg.map);
   sprites = TEAMS.map(t => carSprite(t, false)); shadowSpr = carSprite(TEAMS[0], true);
   resize(); window.addEventListener('resize', resize); if (window.ResizeObserver) new ResizeObserver(resize).observe($('#stage'));
-  toMenu(); started = true; last = performance.now(); el.boot.hidden = true;
+  if (nameGet()) showHome(); else showName();
+  started = true; last = performance.now(); el.boot.hidden = true;
 }
 window.__gp = { get R() { return R; }, simStep, newRace, cfg, get L() { return L; }, get N() { return N; }, DT, get cx() { return cx; }, get cy() { return cy; }, get cornerCount() { return cornerCount; }, get drsFlag() { return drsFlag; }, get vprof() { return vprof; }, setPause, inp, K };
 requestAnimationFrame(frame);
