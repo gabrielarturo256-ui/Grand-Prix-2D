@@ -90,7 +90,10 @@ echo "estado" >> ordenes.txt && sleep 3 && journalctl -u gran-premio-perla -n 5 
 | `vueltas <n>` / `bots <n>` | Cambia vueltas o bots desde la próxima carrera. |
 | `expulsar <nombre>` / `banear <nombre>` | Saca a un jugador (banear impide que vuelva mientras el servidor siga encendido). |
 | `baneados` / `desbanear <nombre>` | Ver y quitar baneos. |
+| `decir <texto>` | Escribe en el chat de la sala, con el nombre del servidor. |
 | `salir` | Cierra la sala y apaga el servidor. |
+
+El chat de la sala también aparece en el registro (líneas que empiezan con `[chat]`).
 
 ## Replays
 

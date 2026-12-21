@@ -269,6 +269,20 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15)}
 #kMsg{min-height:20px}
 @media (max-width:520px){.kgrid{grid-template-columns:minmax(0,1fr) repeat(3,minmax(58px,1fr))}.kname{font-size:13px}}
 @media (prefers-reduced-motion:reduce){.btn::after,.go::after{display:none}.kbtn.wait{animation:none}}
+#chat{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:46px;width:min(420px,calc(100% - 24px));z-index:7;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#chatLog{display:flex;flex-direction:column;gap:3px;max-height:180px;overflow:hidden;font:500 14px/1.35 var(--body);text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#chatLog .cl{padding:3px 10px;border-radius:var(--r-sm);background:rgba(12,14,18,.62);align-self:flex-start;max-width:100%;overflow-wrap:anywhere;transition:opacity .6s ease}
+#chatLog .cl b{color:var(--amber);font-weight:700}
+#chatLog .cl.me b{color:var(--go)}
+#chatLog .cl.sys{color:var(--mute);font-style:italic}
+#chatLog .cl.old{opacity:0}
+#chat.open{pointer-events:auto}
+#chat.open #chatLog{max-height:min(320px,40vh);overflow-y:auto;padding:6px;border-radius:var(--r);background:rgba(12,14,18,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#chat.open #chatLog .cl.old{opacity:1}
+#chatIn{display:none;font:500 15px var(--body);color:var(--paper);padding:10px 14px;border-radius:var(--r);background:rgba(12,14,18,.88);border:1px solid rgba(255,59,47,.6);box-shadow:0 0 0 3px rgba(255,59,47,.2),0 8px 22px rgba(0,0,0,.45);outline:none;-webkit-user-select:text;user-select:text}
+#chat.open #chatIn{display:block}
+#chatHint{font:600 11px var(--body);letter-spacing:.08em;color:var(--mute);text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#chat.open #chatHint{display:none}
 </style>
 
 <div id="stage">
@@ -456,6 +470,11 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15)}
   </section>
   <button id="bS" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
 
+  <div id="chat" hidden>
+    <div id="chatLog" aria-live="polite" aria-label="Chat de la sala"></div>
+    <input id="chatIn" maxlength="140" autocomplete="off" placeholder="Escribe y pulsa Enter (Escape cierra)" aria-label="Mensaje del chat">
+    <div id="chatHint">Enter: chat</div>
+  </div>
   <div id="ping" aria-live="off">Ping: —</div>
   <div id="boot">Preparando el circuito…</div>
 </div>
@@ -1211,6 +1230,7 @@ function readInput() {
 window.addEventListener('keydown', e => {
   if (sEl.hidden && !(e.target && e.target.tagName === 'INPUT') && (/^Arrow/.test(e.code) || e.code === 'Space' || actOf(e.code)) && !(e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter'))) e.preventDefault();
   if (e.target && e.target.tagName === 'INPUT') return;
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && MP.code && !CHAT.open && !chatBox.hidden && sEl.hidden && $('#keysS').hidden) { e.preventDefault(); openChat(); return; }
   initAudio();
   if (!sEl.hidden) { if (e.code === 'Escape' || actOf(e.code) === 'pause') closeSettings(); return; }
   if (e.repeat) { K[e.code] = true; return; }
@@ -1636,6 +1656,35 @@ $('#kReset').addEventListener('click', () => { keysDefault(); keysSave(); KCAP =
 const rangeFill = r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min || 1) * 100) + '%');
 document.addEventListener('input', e => { if (e.target.type === 'range') rangeFill(e.target); });
 renderKeyHelp();
+/* ============================================================
+   Chat de la sala (como en HaxBall): Enter lo abre, Enter envía, Escape cierra.
+   Los mensajes pasan por el anfitrión, que los filtra y los reparte.
+   ============================================================ */
+const CHAT = { open: false };
+const chatBox = $('#chat'), chatLog = $('#chatLog'), chatIn = $('#chatIn');
+function chatVisible() { chatBox.hidden = !MP.code || ED.on || !!RP; if (chatBox.hidden && CHAT.open) closeChat(); }
+function addChat(m) {
+  const line = document.createElement('div'); line.className = 'cl' + (m.sys ? ' sys' : '') + (m.u === MP.uid ? ' me' : '');
+  if (m.sys) line.textContent = m.x;
+  else { const n = document.createElement('b'); n.textContent = m.n + ': '; line.append(n, document.createTextNode(m.x)); }
+  chatLog.appendChild(line); while (chatLog.children.length > 80) chatLog.firstChild.remove();
+  setTimeout(() => line.classList.add('old'), 10000);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+function openChat() {
+  if (!MP.code || chatBox.hidden) return;
+  for (const k in K) K[k] = false; // el coche suelta los controles mientras escribes
+  CHAT.open = true; chatBox.classList.add('open'); chatIn.value = ''; chatIn.focus(); chatLog.scrollTop = chatLog.scrollHeight;
+}
+function closeChat() { CHAT.open = false; chatBox.classList.remove('open'); chatIn.blur(); }
+chatIn.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); const t = chatIn.value.trim(); if (t && window.GPFB) window.GPFB.sendChat(t); closeChat(); }
+  else if (e.code === 'Escape') { e.preventDefault(); closeChat(); }
+});
+chatIn.addEventListener('blur', () => { if (CHAT.open) setTimeout(() => { if (document.activeElement !== chatIn) closeChat(); }, 0); });
+setInterval(chatVisible, 500);
+
 function bestKey() { return cfg.map ? 'perla-best-' + cfg.map : 'perla-best'; }
 function loadMap(i) {
   MAP = mapOf(i); CP = MAP.cp; START_PT = MAP.st;
@@ -1759,6 +1808,8 @@ async function enterRoom2(code) {
   if (MP.code !== code) { leave(); return; }
   MP.leaveFn = leave;
   window.GPFB.onInput = mpInput; window.GPFB.onSnap = mpSnap;
+  window.GPFB.onChat = m => { addChat(m); if (DEDI) srvLog('[chat] ' + (m.sys ? m.x : m.n + ': ' + m.x)); };
+  chatLog.innerHTML = '';
   MP.unsubDoc = window.GPFB.roomWatch(code, (exists, data) => onRoomDoc(exists, data));
   MP.unsubLive = window.GPFB.liveWatch(code, list => {
     MP.peers = list;
@@ -1776,6 +1827,7 @@ async function enterRoom2(code) {
   showLobby();
 }
 function leaveRoom() {
+  if (window.GPFB) window.GPFB.onChat = null; chatLog.innerHTML = ''; closeChat();
   if (MP.isHost && MP.code && window.GPFB) window.GPFB.roomDelete(MP.code).catch(() => { });
   if (MP.unsubDoc) { MP.unsubDoc(); MP.unsubDoc = null; }
   if (MP.unsubLive) { MP.unsubLive(); MP.unsubLive = null; }
@@ -2481,7 +2533,7 @@ function srvCmd(line) {
   const [cmd, ...rest] = String(line).trim().split(/\s+/), arg = rest.join(' '), d = MP.doc || {};
   switch ((cmd || '').toLowerCase()) {
     case '': return '';
-    case 'ayuda': return 'Órdenes: estado · jugadores · empezar · terminar · pista <nombre o número> · pistas · vueltas <n> · bots <n> · expulsar <nombre> · banear <nombre> · desbanear <nombre> · baneados · salir';
+    case 'ayuda': return 'Órdenes: estado · jugadores · empezar · terminar · pista <nombre o número> · pistas · vueltas <n> · bots <n> · expulsar <nombre> · banear <nombre> · desbanear <nombre> · baneados · decir <texto> · salir';
     case 'estado': return 'Sala "' + d.name + '" · código ' + String(MP.code).toUpperCase() + ' · ' + (MP.inRace ? 'en carrera (' + mapOf(cfg.map).n + ', ' + Math.round(R.t) + ' s)' : 'en espera') + ' · ' + srvHumans().length + '/' + d.max + ' pilotos · ' + d.laps + ' vueltas · ' + (d.bots | 0) + ' bots' + (SRV.nextAt ? ' · empieza en ' + Math.max(0, Math.round((SRV.nextAt - mpNow()) / 1000)) + ' s' : '');
     case 'jugadores': { const ps = srvHumans(); return ps.length ? ps.map(p => p.name + (p.race === 1 && MP.inRace ? ' (corriendo)' : '')).join(', ') : 'No hay nadie.'; }
     case 'empezar': if (MP.inRace || d.status === 'racing') return 'Ya hay una carrera.'; if (!srvHumans().length) return 'No hay pilotos.'; srvStart(); return 'Empezando.';
@@ -2491,6 +2543,7 @@ function srvCmd(line) {
     case 'vueltas': { const n = parseInt(arg, 10); if (!(n >= 1 && n <= 50)) return 'Usa un número de 1 a 50.'; updateRoom({ laps: n }); return 'Vueltas: ' + n + ' (desde la próxima carrera).'; }
     case 'bots': { const n = parseInt(arg, 10); if (!(n >= 0 && n <= 7)) return 'Usa un número de 0 a 7.'; updateRoom({ bots: n }); return 'Bots: ' + n + ' (desde la próxima carrera).'; }
     case 'expulsar': case 'banear': { const p = findPeer(arg); if (!p) return 'No encuentro a "' + arg + '".'; hostAct(p.uid, p.name, cmd === 'banear'); return (cmd === 'banear' ? 'Baneado: ' : 'Expulsado: ') + p.name; }
+    case 'decir': if (!arg) return 'Escribe el mensaje: decir <texto>'; window.GPFB.sendChat(arg); return '';
     case 'baneados': { const b = d.banned || {}; return Object.values(b).join(', ') || 'Nadie.'; }
     case 'desbanear': { const b = Object.assign({}, d.banned), id = Object.keys(b).find(k => b[k].toLowerCase() === arg.toLowerCase()); if (!id) return 'No encuentro a "' + arg + '" entre los baneados.'; delete b[id]; updateRoom({ banned: b }); return 'Desbaneado: ' + arg; }
     default: return 'No conozco esa orden. Escribe "ayuda".';
@@ -2543,7 +2596,7 @@ const uidP = signInAnonymously(auth).then(c => c.user.uid);
 // Si alguna red bloquea la conexión directa, agrega aquí tu servidor TURN:
 // { urls: "turn:mi-vps.com:3478", username: "usuario", credential: "clave" }
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
-const NETV = 5;         // cambia cuando dos versiones del juego dejan de entenderse
+const NETV = 6;         // cambia cuando dos versiones del juego dejan de entenderse
 const SILENCE = 10000;
 // la sala puede traer sus propios servidores TURN (los configura quien monta un servidor dedicado)
 const iceOf = d => ICE.concat((Array.isArray(d && d.ice) ? d.ice : []).slice(0, 4).filter(x => x && [].concat(x.urls).every(u => typeof u === "string" && /^(stun|turns?):/.test(u))).map(x => ({ urls: x.urls, username: String(x.username || ""), credential: String(x.credential || "") })));  // sin noticias tanto tiempo = desconectado
@@ -2579,6 +2632,16 @@ function gathered(pc) {
   return Promise.race([wait(2500), new Promise(r => pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") r(); }))]);
 }
 const okDoc = d => !!d && typeof d === "object" && typeof d.hostId === "string" && typeof d.name === "string" && (d.grid == null || Array.isArray(d.grid));
+// texto de chat: sin caracteres de control ni de dirección, máximo 140
+const cleanText = t => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+function emitChat(s, m) { if (GPFB.onChat) GPFB.onChat(m); }
+function sysChat(s, x) { const m = { t: "c", sys: 1, x }; broadcast(s, m); emitChat(s, m); }
+function hostChat(s, uid, text, c) {
+  const x = cleanText(text); if (!x) return;
+  if (c) { const now = performance.now(); if (now - (c.chatT || 0) < 600) return; c.chatT = now; } // un mensaje cada 0,6 s por jugador
+  const p = s.peers[uid], m = { t: "c", u: uid, n: (p && p.name) || "Jugador", x };
+  broadcast(s, m); emitChat(s, m);
+}
 function cleanInfo(d) {
   const o = {};
   if (typeof d.name === "string") o.name = d.name.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, 16) || "Jugador";
@@ -2598,7 +2661,7 @@ function applyLive(s, uid, d) {
 function drop(s, c) {
   if (s.conns.get(c.uid) !== c) return;
   s.conns.delete(c.uid); try { c.pc.close(); } catch (e) { }
-  if (s.peers[c.uid]) { delete s.peers[c.uid]; broadcast(s, { t: "x", u: c.uid }); recount(s); emitLive(s); }
+  if (s.peers[c.uid]) { const n = s.peers[c.uid].name || "Jugador"; delete s.peers[c.uid]; broadcast(s, { t: "x", u: c.uid }); recount(s); emitLive(s); if (!s.quiet[c.uid]) sysChat(s, n + " salió de la sala"); delete s.quiet[c.uid]; }
 }
 function recount(s) { const n = Object.keys(s.peers).length - (s.doc.dedicated ? 1 : 0); if (hosted && s.doc.count !== n) { s.doc.count = n; saveRoom(); } }
 function refusal(s, uid, sig) {
@@ -2619,11 +2682,12 @@ async function accept(s, uid, sig) {
     if (s.conns.get(uid) !== c) return;
     c.seen = performance.now();
     if (m.t === "i") { if (GPFB.onInput) GPFB.onInput(uid, m.d); }
+    else if (m.t === "c" && typeof m.x === "string" && s.peers[uid]) hostChat(s, uid, m.x, c);
     else if (m.t === "p") send(c, { t: "q", x: m.x });
     else if (m.t === "l" && m.d && typeof m.d === "object") {
       const isNew = !s.peers[uid], d = cleanInfo(m.d); if (!applyLive(s, uid, d)) return;
       broadcast(s, { t: "l", u: uid, d }, !isNew && !!m.d.n && m.d.race === 1, c);
-      if (isNew) recount(s);
+      if (isNew) { recount(s); sysChat(s, (s.peers[uid].name || "Jugador") + " entró a la sala"); }
       emitLive(s);
     }
   };
@@ -2675,6 +2739,7 @@ async function connect(s) {
         else if (m.t === "l" && typeof m.u === "string" && m.u !== s.uid && m.d && typeof m.d === "object") { if (applyLive(s, m.u, m.d)) emitLive(s); }
         else if (m.t === "x") { delete s.peers[m.u]; emitLive(s); }
         else if (m.t === "doc" && okDoc(m.doc)) { s.doc = m.doc; emitDoc(s); }
+        else if (m.t === "c" && typeof m.x === "string" && m.x.length <= 200) { if (GPFB.onChat) GPFB.onChat({ sys: !!m.sys, u: typeof m.u === "string" ? m.u : "", n: cleanText(m.n || "Jugador").slice(0, 16) || "Jugador", x: cleanText(m.x) }); }
         else if (m.t === "bye") { s.left = true; s.doc = null; emitDoc(s); }
       };
       const lost = () => { if (!ok) rej(new Error("Se cortó la conexión con el anfitrión.")); else unlink(s, c); };
@@ -2727,7 +2792,8 @@ const GPFB = window.GPFB = {
     Object.assign(hosted.doc, structuredClone(patch)); saveRoom();
     if (!S || !S.host || !Object.keys(patch).some(k => k !== "hb" && k !== "count")) return;
     broadcast(S, { t: "doc", doc: hosted.doc }); emitDoc(S);
-    const s = S, out = patch.kick && s.conns.get(patch.kick.uid); if (out) setTimeout(() => drop(s, out), 500);
+    const s = S, out = patch.kick && s.conns.get(patch.kick.uid);
+    if (out) { const p = s.peers[out.uid]; s.quiet[out.uid] = 1; sysChat(s, ((p && p.name) || "Jugador") + (patch.kick.ban ? " fue baneado" : " fue expulsado")); setTimeout(() => drop(s, out), 500); }
   },
   roomDelete: async code => {
     if (hosted && hosted.code === code) { if (S && S.host) { S.left = true; broadcast(S, { t: "bye" }); } hosted = null; }
@@ -2736,7 +2802,7 @@ const GPFB = window.GPFB = {
   roomWatch: (code, cb) => { const s = S; s.onDoc = cb; emitDoc(s); return () => { s.onDoc = null; }; },
   join: async (code, uid, info, room, pass) => {
     const host = !!hosted && hosted.code === code, mine = Object.assign({ uid }, info);
-    const s = { code, uid, host, doc: host ? hosted.doc : room, mine, peers: { [uid]: mine }, conns: new Map(), link: null, stops: [], onDoc: null, onLive: null, left: false, pass: pass || "", bad: {} };
+    const s = { code, uid, host, doc: host ? hosted.doc : room, mine, peers: { [uid]: mine }, conns: new Map(), link: null, stops: [], onDoc: null, onLive: null, left: false, pass: pass || "", bad: {}, quiet: {} };
     GPFB.ping = 0; S = s;
     try { if (host) await hostJoin(s); else await connect(s); } catch (e) { s.left = true; if (S === s) S = null; throw e; }
     if (!host) {
@@ -2755,7 +2821,8 @@ const GPFB = window.GPFB = {
       if (host) remove(sigRef(code, uid, "out")).catch(() => { });
     };
   },
-  onInput: null, onSnap: null,
+  onInput: null, onSnap: null, onChat: null,
+  sendChat: t => { const s = S; if (!s) return; if (s.host) hostChat(s, s.uid, t, null); else if (s.link) send(s.link, { t: "c", x: cleanText(t) }); },
   sendSnap: d => { if (S && S.host) broadcast(S, { t: "s", d }, true); },
   sendInput: d => { if (S && S.link) send(S.link, { t: "i", d }, true); },
   live: async (code, uid, info) => {
