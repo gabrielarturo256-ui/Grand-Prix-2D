@@ -647,17 +647,18 @@ function placeCar(c, sOff, lat) {
   c.px = c.x; c.py = c.y; c.ph = c.h;
 }
 function newRace(demo) {
-  const mpBots = (MP.inRace && MP.doc) ? Math.max(0, Math.min(MP.doc.bots | 0, (MP.doc.max | 0) - 1)) : 7;
-  const n = demo ? 8 : (cfg.mode === 'tt' ? 1 : 1 + mpBots);
+  const mpG = !demo && MP.inRace && MP.doc ? mpGrid() : null, hum = mpG ? mpG.length : 1; // en línea: humanos delante, bots detrás
+  const bots = mpG ? Math.max(0, Math.min(MP.doc.bots | 0, (MP.doc.max | 0) - hum)) : 7;
+  const n = demo ? 8 : (cfg.mode === 'tt' ? 1 : hum + bots);
   const cars = [], aiTeams = []; for (let i = 0; i < 8; i++) if (demo || i !== cfg.team) aiTeams.push(i);
   const base = demo ? 0.97 : DIFF[cfg.diff];
-  const ai = []; const pr = rng(Date.now() & 0xffff);
-  for (let j = 0; j < 8; j++) { if (!demo && j >= n - 1) break; const c = makeCar(aiTeams[j], CODES[aiTeams[j]], false); c.skill = base + 0.03 - j * 0.0095 + (pr() - .5) * .01; ai.push(c); }
-  const pSlot = demo ? -1 : (cfg.mode === 'tt' ? 0 : Math.min(5, n - 1));
+  const ai = []; const pr = rng((mpG ? MP.rid : Date.now()) & 0xffff); // misma semilla en línea = mismo semáforo para todos
+  for (let j = 0; j < 8; j++) { if (!demo && j >= n - hum) break; const c = makeCar(aiTeams[j], CODES[aiTeams[j]], false); c.skill = base + 0.03 - j * 0.0095 + (pr() - .5) * .01; ai.push(c); }
+  const pSlot = demo ? -1 : mpG ? mpG.indexOf(MP.uid) : (cfg.mode === 'tt' ? 0 : Math.min(5, n - 1));
   let player = null, ai_i = 0;
   for (let k = 0; k < n; k++) {
     let c;
-    if (k === pSlot) { c = makeCar(cfg.team, 'TÚ', true); player = c; } else c = ai[ai_i++];
+    if (k === pSlot) { c = makeCar(cfg.team, 'TÚ', true); player = c; } else if (mpG && k < hum) c = netCar(mpG[k]); else c = ai[ai_i++];
     c.slot = k; c.react = 0.05 + pr() * 0.2;
     placeCar(c, -(40 + 36 * k), (k & 1) ? 24 : -24); cars.push(c);
   }
@@ -876,8 +877,8 @@ function simStep(dt) {
   for (const c of R.cars) {
     if (c.hold > 0) { c.hold -= dt; c.lock = c.auto && c.hold > 0; if (c.lock) { c.thr = 0; c.brk = 1; } }
   }
-  for (const c of R.cars) stepCar(c, dt);
-  const cs = R.cars; for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) collide(cs[i], cs[j]);
+  for (const c of R.cars) if (c.net) stepNet(c, dt); else stepCar(c, dt);
+  const cs = R.cars; for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) if (!cs[i].ghost && !cs[j].ghost && !(cs[i].net && cs[j].net)) collide(cs[i], cs[j]);
   if (R.state === 'done') R.doneT += dt;
   // sentido contrario
   const p = R.player;
@@ -1022,8 +1023,8 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyF') showFps = !showFps;
 });
 window.addEventListener('keyup', e => { K[e.code] = false; });
-window.addEventListener('blur', () => { for (const k in K) K[k] = false; if (R && (R.state === 'race' || R.state === 'grid')) setPause(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && R && (R.state === 'race' || R.state === 'grid')) setPause(true); });
+window.addEventListener('blur', () => { for (const k in K) K[k] = false; if (R && !MP.inRace && (R.state === 'race' || R.state === 'grid')) setPause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && R && !MP.inRace && (R.state === 'race' || R.state === 'grid')) setPause(true); });
 
 function bindBtn(id, key, fn) {
   const el = $(id);
@@ -1070,10 +1071,10 @@ function startRace() {
   paused = false; showScreen(null); newRace(false); toast('', '#fff', 0); acc = 0;
   for (const k in K) K[k] = false;
 }
-function restart() { startRace(); }
+function restart() { if (MP.inRace) mpReturnLobby(); else startRace(); }
 function setPause(p) {
   if (!R || R.demo || !el.results.hidden) return; if (R.state === 'done' && p) return;
-  paused = p; el.pause.hidden = !p; $('#pFinish').hidden = !(R.mode === 'tt');
+  paused = p; el.pause.hidden = !p; $('#pFinish').hidden = !(R.mode === 'tt'); $('#pRestart').hidden = MP.inRace;
   if (p) setTimeout(() => $('#pResume').focus && $('#pResume').focus(), 0);
 }
 function togglePause() { if (R && !R.demo && el.results.hidden && el.menu.hidden) setPause(!paused); }
@@ -1086,9 +1087,9 @@ $('#rAgain').addEventListener('click', restart);
 $('#rMenu').addEventListener('click', toMenu);
 
 function finishRace() {
-  R.state = 'finishing';
+  R.state = 'finishing'; for (const c of R.cars) if (c.net) c.ghost = true;
   let guard = 0; const lim = 150 / DT;
-  while (guard++ < lim) { let all = true; for (const c of R.cars) if (!c.finished) { all = false; break; } if (all) break; simStep(DT); }
+  while (guard++ < lim) { let all = true; for (const c of R.cars) if (!c.finished && !c.net) { all = false; break; } if (all) break; simStep(DT); }
   showResults();
 }
 function showResults() {
@@ -1108,10 +1109,10 @@ function showResults() {
     const lead = o[0];
     let bestAll = Infinity; for (const c of o) if (c.bestLap != null && c.bestLap < bestAll) bestAll = c.bestLap;
     o.forEach((c, i) => {
-      const t = c.finished ? (i === 0 ? fmt(c.finT) : '+' + (c.finT - lead.finT).toFixed(3)) : 'DNF';
+      const t = c.finished ? (i === 0 ? fmt(c.finT) : '+' + (c.finT - lead.finT).toFixed(3)) : c.net ? 'En pista' : 'DNF';
       html += '<div class="row' + (c === p ? ' me' : '') + '"><span>' + (i + 1) + '</span><span class="chipc" style="background:' + TEAMS[c.team].c + '"></span><span class="nm">' + c.code + '<small>' + c.name + '</small></span><span class="tm">' + t + '</span><span class="bl' + (c.bestLap != null && c.bestLap === bestAll ? ' pb' : '') + '">' + fmt(c.bestLap) + '</span></div>';
     });
-    $('#rAgain').textContent = 'Otra carrera';
+    $('#rAgain').textContent = MP.inRace ? 'Volver a la sala' : 'Otra carrera';
   }
   R.state = 'over'; tbl.innerHTML = html; showScreen('results'); setTimeout(() => $('#rAgain').focus && $('#rAgain').focus(), 0); refreshMenu();
 }
@@ -1144,7 +1145,6 @@ function draw(alpha, dt) {
   ctx.setTransform(z * cA, z * sA, -z * sA, z * cA, CW / 2 - z * (cA * camx - sA * camy), CH / 2 - z * (sA * camx + cA * camy));
   const rad = Math.hypot(hw, hh) + 4, qx0 = Math.max(0, camx - rad), qy0 = Math.max(0, camy - rad), qx1 = Math.min(WW, camx + rad), qy1 = Math.min(WH, camy + rad);
   if (qx1 > qx0 && qy1 > qy0) ctx.drawImage(tcv, qx0 * TS, qy0 * TS, (qx1 - qx0) * TS, (qy1 - qy0) * TS, qx0, qy0, qx1 - qx0, qy1 - qy0);
-  if (MP.inRace) mpDrawGhosts(z);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // humo y polvo
   for (let i = 0; i < PN; i++) {
@@ -1160,8 +1160,10 @@ function draw(alpha, dt) {
     const rx = c.px + (c.x - c.px) * alpha, ry = c.py + (c.y - c.py) * alpha, rh = c.ph + wrapA(c.h - c.ph) * alpha;
     w2s(rx, ry); const sx = sxo, sy = syo; if (sx < -60 * z || sx > CW + 60 * z || sy < -60 * z || sy > CH + 60 * z) continue;
     const cs = Math.cos(rh + cam.a) * z, sn = Math.sin(rh + cam.a) * z;
-    ctx.globalAlpha = 0.3; ctx.setTransform(cs, sn, -sn, cs, sx + (cA * 3 - sA * 4) * z, sy + (sA * 3 + cA * 4) * z); ctx.drawImage(shadowSpr, -20, -14, 40, 28);
-    ctx.globalAlpha = 1; ctx.setTransform(cs, sn, -sn, cs, sx, sy); ctx.drawImage(sprites[c.team], -20, -14, 40, 28);
+    ctx.globalAlpha = c.ghost ? 0.1 : 0.3; ctx.setTransform(cs, sn, -sn, cs, sx + (cA * 3 - sA * 4) * z, sy + (sA * 3 + cA * 4) * z); ctx.drawImage(shadowSpr, -20, -14, 40, 28);
+    ctx.globalAlpha = c.ghost ? 0.4 : 1; ctx.setTransform(cs, sn, -sn, cs, sx, sy); ctx.drawImage(sprites[c.team], -20, -14, 40, 28);
+    ctx.globalAlpha = 1;
+    if (c.net) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.textBaseline = 'middle'; T_(c.nick, sx, sy - 27 * z, 15 * UI, '#ffffff', 'center', 700, false); }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // chispas
@@ -1288,9 +1290,9 @@ function frame(ts) {
   emaDt += (dt * 1000 - emaDt) * 0.05; fpsAcc += dt; fpsN++; if (fpsAcc >= 0.5) { fpsShow = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   // calidad adaptativa: baja la resolución si el equipo no sigue el ritmo
   if (emaDt > 24 && !document.hidden) { slowT += dt; if (slowT > 2 && resScale > 0.55) { resScale *= 0.85; slowT = 0; resize(); } } else slowT = Math.max(0, slowT - dt);
-  const active = !paused && R && R.state !== 'over';
+  const active = (!paused || MP.inRace) && R && R.state !== 'over';
   if (active) {
-    readInput();
+    readInput(); if (paused) { inp.steer = inp.thr = inp.brk = 0; inp.boost = false; } // en línea la carrera sigue en pausa
     if (R.state === 'done' && R.doneT > 3) finishRace();
     acc += dt; let steps = 0;
     while (acc >= DT && steps < 12) { simStep(DT); acc -= DT; steps++; if (!R || R.state !== 'race' && R.state !== 'grid' && R.state !== 'demo' && R.state !== 'done') break; if (R.state === 'done' && R.doneT > 3) break; }
@@ -1445,9 +1447,9 @@ async function enterRoom(code) {
   MP.leaveFn = await window.GPFB.join(code, MP.uid, { name: mpLabel(), team: cfg.team | 0, race: 0, x: 0, y: 0, h: 0 });
   MP.unsubDoc = window.GPFB.roomWatch(code, (exists, data) => onRoomDoc(exists, data));
   MP.unsubLive = window.GPFB.liveWatch(code, list => {
-    MP.peers = list;
+    MP.peers = list; if (MP.inRace) mpSync();
     if (!MP.fullChecked) { MP.fullChecked = true; if (list.length > d.max) { leaveRoom(); showMP(); $('#mpMsg').textContent = 'La sala está llena.'; return; } }
-    renderLobby();
+    if (!MP.inRace) renderLobby();
   });
   if (MP.isHost) MP.hbIv = setInterval(() => { if (MP.code) window.GPFB.roomUpdate(MP.code, { hb: Date.now(), count: MP.peers.length || 1 }).catch(() => { }); }, 5000);
   showLobby();
@@ -1540,7 +1542,7 @@ function onRoomDoc(exists, d) {
 }
 function mpBeginRace() {
   if (!MP.code || !MP.doc) return;
-  MP.inRace = true;
+  MP.inRace = true; MP.rid = MP.doc.raceId;
   if (window.GPFB) window.GPFB.live(MP.code, MP.uid, { race: 1, name: mpLabel(), team: cfg.team | 0 }).catch(() => { });
   cfg.mode = 'race'; cfg.laps = MP.doc.laps || 3; cfg.map = MP.doc.map | 0;
   if (MAP !== MAPS[cfg.map]) loadMap(cfg.map);
@@ -1557,17 +1559,58 @@ function mpReturnLobby() {
 function mpTick(dt) {
   MP.pT = (MP.pT || 0) + dt; if (MP.pT < 0.1) return; MP.pT = 0;
   if (!R || !R.player || !MP.code || !window.GPFB) return;
-  const p = R.player;
-  window.GPFB.live(MP.code, MP.uid, { name: mpLabel(), team: cfg.team | 0, x: Math.round(p.x), y: Math.round(p.y), h: Math.round(p.h * 1000) / 1000, race: 1 }).catch(() => { });
+  const p = R.player, r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
+  window.GPFB.live(MP.code, MP.uid, { name: mpLabel(), team: cfg.team | 0, race: 1, r: MP.rid, n: MP.seq = (MP.seq || 0) + 1,
+    x: r1(p.x), y: r1(p.y), h: r3(p.h), vx: r1(p.vx), vy: r1(p.vy), o: r3(p.om), i: p.idx, d: r1(p.dist),
+    f: p.finished ? r3(p.finT) : 0, b: p.bestLap != null ? r3(p.bestLap) : 0 }).catch(() => { });
 }
-function mpDrawGhosts(z) {
-  for (const p of MP.peers) {
-    if (p.uid === MP.uid || p.race !== 1 || typeof p.x !== 'number') continue;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.h || 0); ctx.scale(1 / z, 1 / z);
-    ctx.globalAlpha = 0.9; ctx.drawImage(sprites[(p.team | 0) & 7] || sprites[0], -20, -14, 40, 28); ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(p.name || '', 0, -22); ctx.restore();
+// parrilla que publica el anfitrión: todos ven a cada jugador en el mismo cajón
+function mpGrid() {
+  const g = (MP.doc.grid || MP.peers.map(p => p.uid).sort()).slice(0, 8);
+  if (!g.includes(MP.uid)) g.push(MP.uid);
+  return g;
+}
+function netCar(uid) {
+  const p = MP.peers.find(q => q.uid === uid) || {}, nick = String(p.name || 'Jugador').replace(/[<>&"']/g, '').slice(0, 16);
+  const c = makeCar((p.team | 0) & 7, nick.slice(0, 9), false);
+  c.net = true; c.auto = false; c.uid = uid; c.nick = nick; c.pk = null; c.rt = performance.now(); c.ghost = false;
+  return c;
+}
+// aplica los datos recibidos a los coches de los rivales
+function mpSync() {
+  if (!R || R.demo) return;
+  let changed = false;
+  for (const c of R.cars.slice()) {
+    if (!c.net) continue;
+    const p = MP.peers.find(q => q.uid === c.uid);
+    if (!p || (c.pk && p.race !== 1)) { // se fue
+      if (!c.finished) { R.cars.splice(R.cars.indexOf(c), 1); R.order.splice(R.order.indexOf(c), 1); changed = true; }
+      continue;
+    }
+    if (p.r !== MP.rid || typeof p.x !== 'number' || (c.pk && c.pk.n === p.n)) continue;
+    c.pk = p; c.rt = performance.now(); c.vx = p.vx || 0; c.vy = p.vy || 0; c.om = p.o || 0; c.team = (p.team | 0) & 7;
+    const di = Math.abs(c.idx - p.i); if (p.i >= 0 && p.i < N && Math.min(di, N - di) > 10) c.idx = p.i | 0;
+    if (p.b) c.bestLap = +p.b;
+    if (p.f && !c.finished) { c.finished = true; c.finT = +p.f; changed = true; }
   }
+  if (changed) { updateOrder(); if (R.state === 'over' && !el.results.hidden) showResults(); }
+}
+// coche de otro jugador: predice su posición actual y la corrige con suavidad
+function stepNet(c, dt) {
+  c.px = c.x; c.py = c.y; c.ph = c.h;
+  const p = c.pk, since = (performance.now() - c.rt) / 1000;
+  c.ghost = c.finished || R.state === 'finishing' || since > 1.5; // sin señal o ya terminó: no estorba
+  if (p) {
+    const live = since < 0.3, age = Math.min(since, 0.3) + clamp((window.GPFB && window.GPFB.ping || 90) / 1000, 0, 0.2);
+    const gx = p.x + (p.vx || 0) * age, gy = p.y + (p.vy || 0) * age, k = 1 - Math.exp(-dt * 10);
+    if (Math.hypot(gx - c.x, gy - c.y) > 150) { c.x = c.px = gx; c.y = c.py = gy; c.h = c.ph = p.h; }
+    else {
+      if (live) { c.x += c.vx * dt; c.y += c.vy * dt; c.h += c.om * dt; }
+      c.x += (gx - c.x) * k; c.y += (gy - c.y) * k; c.h += wrapA(p.h + (p.o || 0) * age - c.h) * k;
+    }
+    c.vf = c.vx * Math.cos(c.h) + c.vy * Math.sin(c.h); c.dist = p.d + c.vf * age;
+  }
+  locate(c); c.surf = surfOf(c.lat);
 }
 $('#mpBack').addEventListener('click', showHome);
 $('#mpCreate').addEventListener('click', () => { mpShow('#crS'); $('#crName').value = ''; drawCreateChips(); });
@@ -1576,7 +1619,7 @@ $('#crOk').addEventListener('click', createRoom);
 $('#joinBtn').addEventListener('click', () => { const c = $('#codeIn').value.trim(); if (!c) { $('#mpMsg').textContent = 'Escribe el código de la sala.'; $('#codeIn').focus(); return; } enterRoom(c); });
 $('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') enterRoom($('#codeIn').value); });
 $('#lbLeave').addEventListener('click', () => { leaveRoom(); showMP(); });
-$('#lbStart').addEventListener('click', () => { if (MP.isHost) updateRoom({ status: 'racing', raceId: Date.now(), startAt: Date.now() + 3500 }); });
+$('#lbStart').addEventListener('click', () => { if (MP.isHost) updateRoom({ status: 'racing', raceId: Date.now(), startAt: Date.now() + 3500, grid: MP.peers.map(p => p.uid).filter(Boolean).sort(() => Math.random() - 0.5) }); });
 $('#lbBans').addEventListener('click', () => { $('#banList').hidden = !$('#banList').hidden; renderBans(); });
 window.addEventListener('pagehide', () => { if (MP.isHost && MP.code && window.GPFB) window.GPFB.roomDelete(MP.code).catch(() => { }); });
 
@@ -1640,7 +1683,7 @@ uidP.then(uid => {
   setInterval(() => {
     const t = Date.now();
     set(ref(rtdb, "_ping/" + uid), t)
-      .then(() => { pingEl.textContent = "Ping: " + (Date.now() - t) + " ms"; })
+      .then(() => { window.GPFB.ping = Date.now() - t; pingEl.textContent = "Ping: " + (Date.now() - t) + " ms"; })
       .catch(() => { pingEl.textContent = "Ping: —"; });
   }, 2000);
 }).catch(() => { });
