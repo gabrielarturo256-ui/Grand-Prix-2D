@@ -19,6 +19,8 @@ Pide a la persona estos datos (usa los valores por defecto si no le importan):
 3. Contraseña, o ninguna.
 4. Vueltas (por defecto 5), bots (por defecto 0) y mínimo de pilotos para empezar (por defecto 2).
 5. Pistas: cuáles de las del juego (`Pacífico`, `Costa`, `Desierto`, `Nieve`) y si tiene archivos `.pista.json` propios para subir.
+6. Su ID de jugador (lo ve en el juego, en **Multijugador**, abajo) para ponerlo en `duenos`, y los IDs de sus admins, si ya los tiene.
+7. Si quiere comandos de chat (`!mute`, `!kick`…): si trae su propio script, súbelo; si no, ofrece copiar `ejemplos/comunidad.js` como punto de partida. Para escribir o cambiar comandos, lee [docs/scripts.md](docs/scripts.md).
 
 ## 1. Revisar el VPS
 

@@ -7,6 +7,7 @@ Monta una sala de [Gran Premio Perla](https://grand-prix2d.vercel.app/) que est�
 - Ningún jugador es anfitrión: nadie tiene ventaja de ping y la sala no se cierra cuando alguien se va.
 - **Guarda cada carrera** como replay (`.gpr`) junto a una ficha con los resultados (`.json`), lista para que un bot de Discord u otra herramienta la publique.
 - Acepta **pistas propias** (archivos `.pista.json` hechos con el editor del juego).
+- Tiene **dueños y admins**, y un **script** propio donde el dueño crea sus comandos de chat (`!mute 10m`, `!kick`, `!stats`…), rangos y estadísticas, como en HaxBall. Ver [docs/scripts.md](docs/scripts.md).
 
 > ¿Vas a pedirle a una IA que lo instale por SSH? Pásale el enlace de este repositorio: las instrucciones para ella están en [AGENTS.md](AGENTS.md).
 
@@ -67,6 +68,9 @@ Para dejarlo funcionando siempre (y que vuelva solo si se cae o se reinicia el V
 | `turn` | ninguno | Servidores TURN para jugadores cuya red bloquea la conexión directa (ver abajo). |
 | `chrome` | el de Puppeteer | Ruta a otro Chrome, si no quieres usar el que descarga Puppeteer. |
 | `perfil` | `perfil` | Carpeta donde Chrome guarda su sesión (identidad del servidor en Firebase). |
+| `duenos` | ninguno | IDs de jugador de los dueños (ver [docs/scripts.md](docs/scripts.md#roles)). Cada jugador ve su ID en **Multijugador**. |
+| `admins` | ninguno | IDs de jugador que son admin siempre. |
+| `script` | ninguno | Archivo `.js` con los comandos y reglas de la sala. Ver [docs/scripts.md](docs/scripts.md). |
 
 Las rutas relativas se cuentan desde la carpeta de `servidor.json`.
 
@@ -82,7 +86,7 @@ echo "estado" >> ordenes.txt && sleep 3 && journalctl -u gran-premio-perla -n 5 
 |---|---|
 | `ayuda` | Lista las órdenes. |
 | `estado` | Sala, código, carrera en curso, pilotos. |
-| `jugadores` | Quién está en la sala. |
+| `jugadores` | Quién está en la sala, con su número (`#3`) y su ID de jugador. |
 | `empezar` | Empieza ya, sin esperar la cuenta atrás. |
 | `terminar` | Termina la carrera actual (y guarda el replay). |
 | `pistas` | Lista las pistas cargadas. |
@@ -91,6 +95,8 @@ echo "estado" >> ordenes.txt && sleep 3 && journalctl -u gran-premio-perla -n 5 
 | `expulsar <nombre>` / `banear <nombre>` | Saca a un jugador (banear impide que vuelva mientras el servidor siga encendido). |
 | `baneados` / `desbanear <nombre>` | Ver y quitar baneos. |
 | `decir <texto>` | Escribe en el chat de la sala, con el nombre del servidor. |
+| `admin <nombre>` / `quitaradmin <nombre>` | Da o quita el admin mientras el servidor siga encendido. |
+| `recargar` | Vuelve a cargar el script sin cerrar la sala. |
 | `salir` | Cierra la sala y apaga el servidor. |
 
 El chat de la sala también aparece en el registro (líneas que empiezan con `[chat]`).

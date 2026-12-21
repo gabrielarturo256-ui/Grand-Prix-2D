@@ -4,6 +4,7 @@
   Abre el juego en un Chrome sin pantalla, que hace de anfitrión de una sala siempre abierta.
   Uso:  node servidor.js [archivo de configuración]      (por defecto: servidor.json)
   Mientras corre, escribe "ayuda" para ver las órdenes.
+  El dueño puede cargar su propio script (comandos, admins, rangos…): ver docs/scripts.md
 */
 'use strict';
 const fs = require('fs');
@@ -46,8 +47,18 @@ const conf = {
   maxMinutes: num('duracionMaxima', 30, 2, 180),
   rotation: str('orden', 'orden', 10) === 'azar' ? 'azar' : 'orden',
   ice: C.turn || null,
+  owners: [],
+  admins: [],
   tracks: []
 };
+// dueños y admins fijos: su ID de jugador (lo ven en Multijugador → «Tu ID»)
+for (const k of ['duenos', 'admins']) {
+  const v = C[k] === undefined ? [] : C[k];
+  if (!Array.isArray(v) || v.some(x => typeof x !== 'string' || !/^[A-Za-z0-9_-]{6,64}$/.test(x))) fail('"' + k + '" debe ser una lista de IDs de jugador, como ["aB3dE..."].');
+  conf[k === 'duenos' ? 'owners' : 'admins'] = v;
+}
+const scriptFile = C.script === undefined || C.script === '' ? '' : path.resolve(path.dirname(cfgFile), str('script', '', 300));
+if (scriptFile && !fs.existsSync(scriptFile)) fail('No existe el script ' + scriptFile + ' (clave "script").');
 const replayDir = path.resolve(base, str('carpetaReplays', 'replays', 300));
 const maxReplays = num('maxReplays', 500, 0, 100000);
 const profile = path.resolve(base, str('perfil', 'perfil', 300));
@@ -94,10 +105,12 @@ function saveReplay(b64, metaJson) {
   if (process.getuid && process.getuid() === 0) args.push('--no-sandbox'); // Chrome no arranca como root sin esto
   const browser = await puppeteer.launch({ headless: true, userDataDir: profile, args, executablePath: chromePath || undefined });
   const page = await browser.newPage();
+  const sala = require('./sala')({ page, log, file: scriptFile, dir: base, config: C });
   let closing = false;
   const quit = async code => {
     if (closing) return; closing = true;
     log('Cerrando la sala…');
+    sala.unload();
     try { await Promise.race([page.evaluate(() => window.GPSRV && window.GPSRV.close()), new Promise(r => setTimeout(r, 2000))]); await new Promise(r => setTimeout(r, 1500)); } catch (e) { }
     await browser.close().catch(() => { }); process.exit(code);
   };
@@ -108,6 +121,7 @@ function saveReplay(b64, metaJson) {
   page.on('pageerror', e => log('(juego) error: ' + e.message));
   page.on('close', () => { if (!closing) { log('La página del juego se cerró.'); process.exit(1); } });
   browser.on('disconnected', () => { if (!closing) { log('Chrome se cerró.'); process.exit(1); } });
+  await page.exposeFunction('gpEvent', (name, json) => sala.event(name, json));
   await page.exposeFunction('gpSaveReplay', (b64, meta) => { try { saveReplay(b64, meta); } catch (e) { log('No se pudo guardar el replay: ' + e.message); } });
   await page.evaluateOnNewDocument(c => { window.GP_SERVER = c; }, conf);
   log('Abriendo ' + conf.url);
@@ -121,6 +135,8 @@ function saveReplay(b64, metaJson) {
     if (i > 60) { log(st ? 'La sala tarda demasiado en abrir.' : 'Esa página no tiene modo servidor. ¿Es la versión correcta del juego?'); return quit(1); }
     await new Promise(r => setTimeout(r, 1000));
   }
+  if (scriptFile && !(await page.evaluate(() => !!(window.GPSRV && window.GPSRV.api)))) { log('Esta versión del juego no acepta scripts; se ignora ' + scriptFile); }
+  else if (scriptFile) sala.load();
 
   // vigilancia: si el juego deja de responder, se sale con error para que systemd lo reinicie
   let misses = 0;
@@ -140,6 +156,7 @@ function saveReplay(b64, metaJson) {
   const run = async line => {
     const l = line.trim(); if (!l) return;
     if (l === 'salir') return quit(0);
+    if (l === 'recargar') { if (!scriptFile) return log('No hay script (clave "script" en servidor.json).'); return sala.load(); }
     const out = await page.evaluate(x => window.GPSRV.cmd(x), l).catch(e => 'Error: ' + e.message);
     if (out) log(out);
   };

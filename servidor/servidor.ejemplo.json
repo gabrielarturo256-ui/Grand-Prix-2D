@@ -13,5 +13,8 @@
   "esperaFinal": 60,
   "duracionMaxima": 30,
   "carpetaReplays": "replays",
-  "maxReplays": 500
+  "maxReplays": 500,
+  "duenos": [],
+  "admins": [],
+  "script": ""
 }
